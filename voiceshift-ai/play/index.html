@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>VoiceShift AI — play the demo</title>
+<meta name="description" content="Hear a recording converted into five different voices by a local neural model. Real conversion outputs." />
+<link rel="stylesheet" href="../../assets/hub.css" />
+<style>
+  .sent-tabs { display:flex; gap:10px; flex-wrap:wrap; margin: 6px 0 10px; }
+  .tab { cursor:pointer; border:2px solid var(--line); background:var(--card); border-radius:10px; padding:10px 16px;
+         font-weight:600; color:var(--ink); }
+  .tab.active { border-color:var(--brick); color:var(--brick); }
+  .said { background:var(--card); border:1px solid var(--line); border-left:4px solid var(--navy);
+          border-radius:8px; padding:12px 16px; font-family:var(--serif); font-size:19px; }
+  .orig { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:18px 20px; margin:16px 0 26px; }
+  .orig .tag { background:#dbe4f3; color:var(--navy); }
+  .vgrid { display:grid; grid-template-columns:repeat(auto-fill,minmax(300px,1fr)); gap:18px; padding-bottom:40px; }
+  .vcard { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:18px 20px; }
+  .vcard.fx { box-shadow: 0 5px 0 var(--line); }
+  .vcard h3 { margin:0 0 4px; font-size:21px; }
+  .vcard .sub { color:var(--muted); font-size:13px; font-family:var(--mono); margin-bottom:10px; }
+  .vcard audio { width:100%; margin-top:6px; }
+  .fxtag { display:inline-block; font:600 11px var(--mono); padding:2px 8px; border-radius:999px; background:#f1e3dc;
+           color:var(--brick-dark); margin-left:6px; }
+  .fxtag.neural { background:#e0efe3; color:#15803d; }
+  audio { accent-color: var(--brick); }
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <a href="../">← VoiceShift AI</a>
+  <nav><a href="../docs/">Docs</a><a href="https://github.com/jai0812/voiceshift-ai" target="_blank" rel="noopener">Source</a><a href="../../">All projects</a></nav>
+</div></header>
+
+<main class="wrap">
+  <section class="hero" style="padding:48px 0 18px">
+    <div class="eyebrow">Play · Project 03</div>
+    <h1>Hear one recording become five voices</h1>
+    <p class="lede">Pick a sentence, then compare my <b>original</b> recording with each <b>converted</b> voice. Every
+      clip below was produced by the real model on my laptop — a browser can't run a 2&nbsp;GB voice model, so these
+      are pre-rendered. The inference times are the real ones.</p>
+  </section>
+
+  <div class="sent-tabs" id="tabs"></div>
+  <div class="said" id="said">…</div>
+
+  <div class="orig">
+    <b>🎤 Original — my voice</b> <span class="tag">source recording</span>
+    <audio id="origAudio" controls preload="none"></audio>
+  </div>
+
+  <h2 style="font-family:var(--serif);font-size:26px;margin:0 0 12px">Converted voices</h2>
+  <div class="vgrid" id="vgrid"></div>
+
+  <p class="note">These are synthetic target voices (or my own) — not real people. The output is AI-generated.
+    The three character voices (Uncle, Pixie, Robo) are the same neural conversion with a labelled audio effect on top.
+    <a href="../docs/">Read how it works →</a></p>
+</main>
+
+<footer><div class="wrap">Real FreeVC24 conversions · generated offline on an Apple&nbsp;M5 (CPU) · <a href="../../">more projects</a></div></footer>
+
+<script>
+let DATA = null, current = 0;
+const tabs = document.getElementById('tabs');
+const said = document.getElementById('said');
+const origAudio = document.getElementById('origAudio');
+const vgrid = document.getElementById('vgrid');
+
+function render() {
+  const s = DATA.sources[current];
+  said.innerHTML = '“' + s.text + '”';
+  origAudio.src = 'audio/' + s.source;
+  [...tabs.children].forEach((t, i) => t.classList.toggle('active', i === current));
+  vgrid.innerHTML = '';
+  for (const key of DATA.voices) {
+    const meta = DATA.voice_meta[key];
+    const o = s.outputs[key];
+    const neural = meta.effect === 'none';
+    const card = document.createElement('div');
+    card.className = 'vcard' + (neural ? '' : ' fx');
+    const fx = neural
+      ? '<span class="fxtag neural">neural only</span>'
+      : '<span class="fxtag">neural + ' + meta.effect + '</span>';
+    card.innerHTML =
+      '<h3>' + meta.label.split(' — ')[0] + fx + '</h3>' +
+      '<div class="sub">' + (meta.label.split(' — ')[1] || '') +
+        ' · ' + o.inference_s + 's · RTF ' + o.rtf + '</div>' +
+      '<audio controls preload="none" src="audio/' + o.file + '"></audio>';
+    vgrid.append(card);
+  }
+}
+
+fetch('audio/manifest.json', { cache: 'no-cache' })
+  .then(r => r.json())
+  .then(d => {
+    DATA = d;
+    d.sources.forEach((s, i) => {
+      const b = document.createElement('button');
+      b.className = 'tab';
+      b.textContent = s.text.length > 42 ? s.text.slice(0, 40) + '…' : s.text;
+      b.onclick = () => { current = i; render(); };
+      tabs.append(b);
+    });
+    render();
+  })
+  .catch(() => { said.textContent = 'Could not load the demo audio.'; });
+</script>
+</body>
+</html>

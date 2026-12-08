@@ -27,12 +27,17 @@
   },
   {
     "slot": 3,
-    "title": "Project 3",
-    "summary": "Coming soon.",
-    "tags": [],
-    "href": "",
-    "thumb": "",
-    "status": "soon"
+    "title": "VoiceShift AI",
+    "summary": "Record my voice; a pretrained neural model converts the same words into another voice — warm, deep, kid, robot — fully offline on my laptop.",
+    "tags": [
+      "FreeVC24",
+      "coqui-tts",
+      "Kokoro-82M",
+      "offline"
+    ],
+    "href": "voiceshift-ai/",
+    "thumb": "voiceshift-ai/thumb.svg",
+    "status": "live"
   },
   {
     "slot": 4,

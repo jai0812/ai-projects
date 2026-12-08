@@ -1,0 +1,112 @@
+{
+  "sources": [
+    {
+      "key": "stella",
+      "text": "Please call Stella and ask her to bring these things from the store.",
+      "source": "stella__source.mp3",
+      "outputs": {
+        "aria": {
+          "file": "stella__aria.mp3",
+          "inference_s": 1.198,
+          "rtf": 0.292,
+          "effect": "none"
+        },
+        "atlas": {
+          "file": "stella__atlas.mp3",
+          "inference_s": 0.796,
+          "rtf": 0.194,
+          "effect": "none"
+        },
+        "uncle": {
+          "file": "stella__uncle.mp3",
+          "inference_s": 0.653,
+          "rtf": 0.159,
+          "effect": "deepen"
+        },
+        "pixie": {
+          "file": "stella__pixie.mp3",
+          "inference_s": 0.639,
+          "rtf": 0.156,
+          "effect": "kid"
+        },
+        "robo": {
+          "file": "stella__robo.mp3",
+          "inference_s": 0.643,
+          "rtf": 0.157,
+          "effect": "robot"
+        }
+      }
+    },
+    {
+      "key": "laptop",
+      "text": "Hello there! This whole voice is running on my own laptop, offline.",
+      "source": "laptop__source.mp3",
+      "outputs": {
+        "aria": {
+          "file": "laptop__aria.mp3",
+          "inference_s": 0.684,
+          "rtf": 0.159,
+          "effect": "none"
+        },
+        "atlas": {
+          "file": "laptop__atlas.mp3",
+          "inference_s": 0.676,
+          "rtf": 0.157,
+          "effect": "none"
+        },
+        "uncle": {
+          "file": "laptop__uncle.mp3",
+          "inference_s": 0.796,
+          "rtf": 0.185,
+          "effect": "deepen"
+        },
+        "pixie": {
+          "file": "laptop__pixie.mp3",
+          "inference_s": 0.625,
+          "rtf": 0.145,
+          "effect": "kid"
+        },
+        "robo": {
+          "file": "laptop__robo.mp3",
+          "inference_s": 0.63,
+          "rtf": 0.146,
+          "effect": "robot"
+        }
+      }
+    }
+  ],
+  "voices": [
+    "aria",
+    "atlas",
+    "uncle",
+    "pixie",
+    "robo"
+  ],
+  "voice_meta": {
+    "aria": {
+      "key": "aria",
+      "label": "Aria \u2014 synthetic female (warm, clear)",
+      "effect": "none"
+    },
+    "atlas": {
+      "key": "atlas",
+      "label": "Atlas \u2014 synthetic male (lower, measured)",
+      "effect": "none"
+    },
+    "uncle": {
+      "key": "uncle",
+      "label": "Uncle Oliver \u2014 older, deeper male",
+      "effect": "deepen"
+    },
+    "pixie": {
+      "key": "pixie",
+      "label": "Pixie \u2014 cute kid (bright, high)",
+      "effect": "kid"
+    },
+    "robo": {
+      "key": "robo",
+      "label": "Robo \u2014 robotic (ring-mod effect)",
+      "effect": "robot"
+    }
+  }
+}

@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>How I built VoiceShift AI — docs</title>
+<meta name="description" content="The honest write-up: what I built, what I tried, what broke, and the system design behind a fully-local neural voice conversion app." />
+<link rel="stylesheet" href="../../assets/hub.css" />
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <a href="../">← VoiceShift AI</a>
+  <nav><a href="../play/">Play it</a><a href="https://github.com/jai0812/voiceshift-ai" target="_blank" rel="noopener">Source</a><a href="../../">All projects</a></nav>
+</div></header>
+
+<main class="wrap narrow doc">
+  <section class="hero">
+    <div class="eyebrow">Docs · Project 03</div>
+    <h1>How I built VoiceShift AI</h1>
+    <p class="lede">Hey! This is the honest version — what the assignment wanted, what I actually built, the stuff I
+      tried that broke, and how all the pieces fit together. I kept it friendly on purpose; you shouldn't need to be
+      an audio-ML person to follow it.</p>
+  </section>
+
+  <nav class="toc" aria-label="Contents"><b>Contents</b>
+    <ol>
+      <li><a href="#goal">The goal</a></li>
+      <li><a href="#tldr">TL;DR — what I ended up with</a></li>
+      <li><a href="#big">The big idea: keep the words, swap the voice</a></li>
+      <li><a href="#arch">System design &amp; architecture</a></li>
+      <li><a href="#parts">What each part does</a></li>
+      <li><a href="#voices">The five voices (and an honest note)</a></li>
+      <li><a href="#journey">The journey: what I tried, what broke, what I did</a></li>
+      <li><a href="#results">Does it actually work? (real numbers)</a></li>
+      <li><a href="#testing">How I know it works (testing)</a></li>
+      <li><a href="#limits">What's not great yet</a></li>
+      <li><a href="#stack">Tech stack &amp; how to run it</a></li>
+    </ol>
+  </nav>
+
+  <h2 id="goal">1. The goal</h2>
+  <p>The task (Task 5) was: build an app that <b>records my microphone</b> and uses a pretrained neural model to
+    convert that recording into <b>another voice</b>, saying the <b>exact same words</b>. The big constraint:
+    <b>everything has to run locally</b> — no cloud voice APIs, and no internet at all while it's running. I'm allowed
+    to download the model <i>once</i> up front, then it has to work with the Wi-Fi off.</p>
+  <p>I'm not supposed to train a model or invent one. I reuse a solid open-source model and build my own proper app
+    around it — the recording, the preprocessing, the voices, the metrics, the privacy bits, the offline mode, and the
+    UI. So the clever neural bit is borrowed (and credited); the <i>application</i> is mine.</p>
+
+  <h2 id="tldr">2. TL;DR — what I ended up with</h2>
+  <ul>
+    <li>A local web app (<b>Gradio</b>, on <code>127.0.0.1</code>) that records your mic, converts your voice, and
+      lets you play original vs converted side-by-side, see a waveform, and download a WAV.</li>
+    <li>Real neural voice conversion with <b>FreeVC24</b> (via the maintained <b>coqui-tts</b> library). This is real
+      conversion — <b>not</b> pitch-shifting and not a pre-recorded clip.</li>
+    <li><b>Five target voices</b>: Aria, Atlas, Uncle Oliver, Pixie (kid) and Robo. The targets are
+      <b>synthetic</b>, generated locally with <b>Kokoro-82M</b> — no real person's voice, no impersonation.</li>
+    <li>Runs <b>fully offline</b> after a one-time download. I set the offline flags before the model ever loads.</li>
+    <li>Real metrics on screen (inference time, real-time factor), optional local <b>speech-to-text check</b> to prove
+      the words survive, privacy controls, and <b>30 passing tests</b>.</li>
+  </ul>
+  <p>You can <a href="../play/">play the demo</a> (real conversions I rendered) or read on for how it works.</p>
+
+  <h2 id="big">3. The big idea: keep the words, swap the voice</h2>
+  <p>Normal thinking: "to change a voice, change the pitch." That's wrong — pitch-shifting a man up just makes a
+    chipmunk, not a woman. Real <b>voice conversion</b> separates two things in your speech:</p>
+  <ul>
+    <li><b>Content</b> — the actual words and roughly how you said them.</li>
+    <li><b>Timbre / identity</b> — what makes <i>your</i> voice sound like you.</li>
+  </ul>
+  <p>FreeVC uses a speech model called <b>WavLM</b> to pull out the content from my recording, grabs the
+    <b>voice identity</b> from a short clip of the <i>target</i> voice, and then a neural vocoder rebuilds the audio:
+    my words, their voice. No text, no transcript needed in the middle — it's "text-free" conversion.</p>
+
+  <h2 id="arch">4. System design &amp; architecture</h2>
+  <p>Here's the whole pipeline. Everything in the solid boxes runs on my laptop; the dashed box is an optional check.</p>
+  <figure class="diagram">
+    <svg viewBox="0 0 860 340" xmlns="http://www.w3.org/2000/svg" font-family="monospace" font-size="13">
+      <defs><marker id="ar" markerWidth="9" markerHeight="9" refX="6" refY="4.5" orient="auto"><path d="M0 0 L9 4.5 L0 9 z" fill="#1f2a44"/></marker></defs>
+      <style>.b{fill:#fffdf8;stroke:#1f2a44;stroke-width:1.6}.k{fill:#b3402a;stroke:#8a2f1e;stroke-width:1.6}.t{fill:#1f2a44}.tw{fill:#fff}.l{stroke:#1f2a44;stroke-width:1.6;fill:none}.d{stroke:#b3402a;stroke-width:1.6;fill:none;stroke-dasharray:5 4}</style>
+      <!-- row 1: main path -->
+      <rect class="b" x="8"  y="30" width="110" height="46" rx="8"/><text class="t" x="63" y="50" text-anchor="middle">🎤 Mic / WAV</text><text class="t" x="63" y="66" text-anchor="middle">1–20 s</text>
+      <rect class="b" x="146" y="30" width="134" height="46" rx="8"/><text class="t" x="213" y="50" text-anchor="middle">Validate +</text><text class="t" x="213" y="66" text-anchor="middle">normalise → 16 kHz</text>
+      <rect class="k" x="308" y="24" width="150" height="58" rx="8"/><text class="tw" x="383" y="46" text-anchor="middle">FreeVC24</text><text class="tw" x="383" y="63" text-anchor="middle">+ WavLM encoder</text>
+      <rect class="b" x="486" y="30" width="126" height="46" rx="8"/><text class="t" x="549" y="50" text-anchor="middle">Converted</text><text class="t" x="549" y="66" text-anchor="middle">WAV · 24 kHz</text>
+      <rect class="b" x="640" y="30" width="120" height="46" rx="8"/><text class="t" x="700" y="50" text-anchor="middle">Optional</text><text class="t" x="700" y="66" text-anchor="middle">effect (DSP)</text>
+      <rect class="b" x="786" y="30" width="66" height="46" rx="8"/><text class="t" x="819" y="50" text-anchor="middle">Peak</text><text class="t" x="819" y="66" text-anchor="middle">limit</text>
+      <path class="l" d="M118 53 H146" marker-end="url(#ar)"/>
+      <path class="l" d="M280 53 H308" marker-end="url(#ar)"/>
+      <path class="l" d="M458 53 H486" marker-end="url(#ar)"/>
+      <path class="l" d="M612 53 H640" marker-end="url(#ar)"/>
+      <path class="l" d="M760 53 H786" marker-end="url(#ar)"/>
+      <!-- target reference into FreeVC -->
+      <rect class="b" x="300" y="150" width="166" height="52" rx="8"/><text class="t" x="383" y="171" text-anchor="middle">Target reference WAV</text><text class="t" x="383" y="188" text-anchor="middle">(Kokoro voice / yours)</text>
+      <path class="l" d="M383 150 V82" marker-end="url(#ar)"/>
+      <!-- down to output row -->
+      <rect class="b" x="700" y="150" width="152" height="52" rx="8"/><text class="t" x="776" y="171" text-anchor="middle">▶ Playback · waveform</text><text class="t" x="776" y="188" text-anchor="middle">· download WAV</text>
+      <path class="l" d="M819 76 V120 H776 V150" marker-end="url(#ar)"/>
+      <!-- optional ASR check -->
+      <rect class="b" x="146" y="250" width="150" height="46" rx="8"/><text class="t" x="221" y="270" text-anchor="middle">Local ASR</text><text class="t" x="221" y="286" text-anchor="middle">(faster-whisper)</text>
+      <rect class="b" x="330" y="250" width="180" height="46" rx="8"/><text class="t" x="420" y="270" text-anchor="middle">Word error rate</text><text class="t" x="420" y="286" text-anchor="middle">source vs output</text>
+      <path class="d" d="M213 76 V273 H146" marker-end="url(#ar)"/>
+      <path class="d" d="M549 76 V273 H510" marker-end="url(#ar)"/>
+      <path class="d" d="M296 273 H330" marker-end="url(#ar)"/>
+      <text fill="#b3402a" x="420" y="315" text-anchor="middle">optional: does the output still say the same words?</text>
+    </svg>
+    <figcaption>The pipeline. Red box = the pretrained neural model (borrowed). Everything else — validation, the
+      target voices, the optional effect, the offline mode, the ASR check, the UI — is the app I built around it.</figcaption>
+  </figure>
+  <p>One design choice I'm happy with: the model sits behind a tiny <b>adapter</b> (<code>load / convert / status</code>).
+    The UI never touches the model library directly, so if the model ever had to be swapped, the UI wouldn't change.</p>
+
+  <h2 id="parts">5. What each part does</h2>
+  <h3>Record &amp; validate</h3>
+  <p>You record in the browser (or upload a file). Before anything, I check it: is it 1–20 seconds, is it actually
+    speech and not silence, are the samples valid numbers? Then I mix to mono, normalise the volume gently (so it never
+    clips), and resample to <b>16 kHz</b> — the rate WavLM wants.</p>
+  <h3>Convert (FreeVC24)</h3>
+  <p>The cleaned clip plus the chosen target reference go into FreeVC. It outputs a 24 kHz WAV of my words in the
+    target voice. I time this precisely so I can show a real <b>real-time factor</b> (how many seconds of compute per
+    second of audio).</p>
+  <h3>Effect (optional)</h3>
+  <p>For the character voices, I apply a clearly-labelled <b>DSP effect</b> on top (see §6). This is ordinary signal
+    processing, not the neural model — and the app says so, every time.</p>
+  <h3>Play, visualise, export</h3>
+  <p>You get both clips side-by-side, a waveform plot of original vs converted, and a one-click WAV download. There's
+    also a "clear session" button that deletes the files this session made.</p>
+  <h3>Optional content check</h3>
+  <p>If you tick the box, a tiny local speech-to-text model (faster-whisper) transcribes both clips and computes the
+    <b>word error rate</b> between them — a quick proof the words survived the conversion.</p>
+
+  <h2 id="voices">6. The five voices (and an honest note)</h2>
+  <p>Every voice is <b>real FreeVC conversion</b> onto a synthetic reference clip. For the fun characters I add a
+    labelled effect <i>after</i> conversion — I'm being upfront so nobody thinks the neural model magically did a
+    cartoon kid:</p>
+  <table>
+    <tr><th>Voice</th><th>How it's made</th></tr>
+    <tr><td><b>Aria</b></td><td>Neural conversion to a warm female reference. No effect.</td></tr>
+    <tr><td><b>Atlas</b></td><td>Neural conversion to a lower male reference. No effect.</td></tr>
+    <tr><td><b>Uncle Oliver</b></td><td>Neural conversion to a deep British male + a gentle "deepen" effect.</td></tr>
+    <tr><td><b>Pixie (kid)</b></td><td>Neural conversion to a bright voice + a pitch/formant "up" effect for a cute, small-head sound.</td></tr>
+    <tr><td><b>Robo</b></td><td>Neural conversion + a classic ring-modulation robot effect.</td></tr>
+  </table>
+  <p class="note">Why not a "pure neural" kid or robot? FreeVC copies a human speaker's timbre — it won't invent a
+    cartoon or a machine on its own. The honest way to get those is a labelled effect on top, so that's what I did.</p>
+
+  <h2 id="journey">7. The journey: what I tried, what broke, what I did</h2>
+  <div class="oops"><b>The model wanted ffmpeg I didn't have.</b> With a current PyTorch, coqui-tts insisted on a
+    library called <code>torchcodec</code>, which needs system ffmpeg installed. My laptop had none. Instead of
+    installing a whole media stack, I <b>pinned PyTorch to 2.8</b>, which uses the older audio path (soundfile) — so
+    the app needs <b>no ffmpeg at all</b>.</div>
+  <div class="oops"><b>A missing <code>six</code> module.</b> On first import the library crashed looking for a small
+    helper package. One-line fix: added <code>six</code> to the requirements.</div>
+  <div class="oops"><b>The output was clipping.</b> FreeVC sometimes returns audio at full volume, which crackles on
+    playback. I added a tiny safety step that scales the peak down to 0.95 — just volume, nothing about the voice.</div>
+  <div class="oops"><b>The speech-to-text check kept failing offline.</b> Two reasons: the ASR model wasn't cached, and
+    its audio decoder (PyAV) didn't match the installed version. Fix: pre-download the tiny model during setup, and
+    <b>decode the audio myself</b> with soundfile and hand the model a plain array — skipping PyAV entirely.</div>
+  <div class="oops"><b>There's no "kid" voice in Kokoro.</b> The synthetic-voice model has adults only. So "Pixie" is a
+    bright adult reference plus a pitch/formant effect — labelled honestly rather than pretending the model made a
+    child's voice.</div>
+
+  <h2 id="results">8. Does it actually work? (real numbers)</h2>
+  <p>Measured on an Apple M5 laptop, CPU only, with Wi-Fi flags on (offline). Short clips (~3–4 s). These came from
+    actually running it, captured 2026-12-07:</p>
+  <table>
+    <tr><th>What</th><th>Measured</th></tr>
+    <tr><td>Inference speed (warm)</td><td><b>RTF 0.15–0.26</b> — about 4–6× faster than real time</td></tr>
+    <tr><td>First-time model load (cold start)</td><td>~5 seconds (one-off; not counted in RTF)</td></tr>
+    <tr><td>Output vs input length</td><td>matched — timing is preserved</td></tr>
+    <tr><td>Content preserved (ASR word error rate, output vs source)</td><td><b>0.0</b> on most sentences</td></tr>
+    <tr><td>Automated tests</td><td><b>30 / 30 passing</b></td></tr>
+  </table>
+  <p><b>The honest story:</b> the words come through cleanly (word-error-rate between my recording and the converted
+    output is basically zero — same words, different voice), and it's genuinely fast on a plain CPU. One caveat on the
+    ASR: when I say numbers like "five five five," the transcriber writes digits and scores it as "wrong" against my
+    written sentence — but it does that <i>equally</i> to the original and the output, so it's an ASR quirk, not a
+    conversion problem.</p>
+
+  <h2 id="testing">9. How I know it works (testing)</h2>
+  <p><b>30 unit tests</b> cover the easy-to-break stuff: audio validation (too short, too long, silent, non-finite),
+    duration maths, resampling, safe output paths (no path-traversal), the word-error-rate maths, the effects, and the
+    engine's guards (one job at a time, a clear error if the model isn't downloaded).</p>
+  <p class="note">Unit tests prove the <i>plumbing</i>, not that the AI ran. For that I keep a separate <b>real</b>
+    end-to-end run: a smoke test that actually converts a clip, and an offline benchmark that writes a results CSV with
+    real timings. Nothing in the results is made up.</p>
+
+  <h2 id="limits">10. What's not great yet</h2>
+  <ul>
+    <li><b>Timbre, not a perfect clone.</b> FreeVC copies the voice's "colour," but your rhythm and intonation still
+      come through. It's clearly a different voice, not a flawless impersonation.</li>
+    <li><b>Cold start is a few seconds.</b> The first conversion loads ~2.5 GB of model; after that it's sub-second.</li>
+    <li><b>The ASR check measures words, not quality.</b> It tells you the words survived — not how good the voice
+      sounds. I deliberately <b>don't</b> report fake "similarity" or "naturalness" scores.</li>
+    <li><b>Character voices use effects.</b> Uncle/Pixie/Robo lean on DSP on top of the neural conversion — labelled,
+      but worth knowing.</li>
+    <li><b>Short clips only (1–20 s)</b> by design, to keep it fast and memory-friendly.</li>
+  </ul>
+
+  <h2 id="stack">11. Tech stack &amp; how to run it</h2>
+  <p><b>Conversion:</b> FreeVC24 via coqui-tts 0.28 (PyTorch 2.8, CPU). <b>Content/speaker encoder:</b> WavLM.
+    <b>Synthetic voices:</b> Kokoro-82M. <b>Optional ASR:</b> faster-whisper (tiny). <b>UI:</b> Gradio.
+    <b>Audio:</b> soundfile + SciPy + librosa (no ffmpeg). <b>Tests:</b> pytest. <b>Python 3.12.</b></p>
+  <pre>python3.12 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python scripts/prepare_models.py     # one-time, online: weights + voices
+.venv/bin/python -m pytest -q                   # 30 tests
+.venv/bin/python app.py                         # then open http://127.0.0.1:7860 (offline OK)</pre>
+  <p style="color:var(--muted);font-size:15px">Nothing about you leaves the machine: the model runs locally, your
+    recordings are never uploaded, and after setup it works with the internet off. No account, no database, no cloud AI.</p>
+</main>
+
+<footer><div class="wrap">Project 03 of 5 · Generative AI final · built and documented by Jai Sharma · the model runs locally.</div></footer>
+</body>
+</html>

@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300" font-family="'Iowan Old Style',Palatino,Georgia,serif">
+  <rect width="480" height="300" fill="#f6f1e7"/>
+  <rect x="0" y="0" width="480" height="300" fill="none"/>
+  <!-- mic -->
+  <g transform="translate(70,70)">
+    <rect x="18" y="0" width="44" height="86" rx="22" fill="#1f2a44"/>
+    <path d="M4 56 a36 36 0 0 0 72 0" fill="none" stroke="#1f2a44" stroke-width="7"/>
+    <line x1="40" y1="92" x2="40" y2="118" stroke="#1f2a44" stroke-width="7"/>
+    <line x1="18" y1="118" x2="62" y2="118" stroke="#1f2a44" stroke-width="7" stroke-linecap="round"/>
+    <circle cx="40" cy="26" r="7" fill="#b3402a"/>
+  </g>
+  <!-- waveform: source (blue) morphing to converted (green) -->
+  <g transform="translate(190,150)" stroke-linecap="round">
+    <g stroke="#2563eb" stroke-width="7">
+      <line x1="0"  y1="-14" x2="0"  y2="14"/>
+      <line x1="20" y1="-34" x2="20" y2="34"/>
+      <line x1="40" y1="-22" x2="40" y2="22"/>
+      <line x1="60" y1="-44" x2="60" y2="44"/>
+    </g>
+    <text x="95" y="8" font-size="30" fill="#b3402a" stroke="none">→</text>
+    <g stroke="#16a34a" stroke-width="7" transform="translate(135,0)">
+      <line x1="0"  y1="-40" x2="0"  y2="40"/>
+      <line x1="20" y1="-18" x2="20" y2="18"/>
+      <line x1="40" y1="-48" x2="40" y2="48"/>
+      <line x1="60" y1="-26" x2="60" y2="26"/>
+    </g>
+  </g>
+  <text x="70" y="250" font-size="34" fill="#1d1f24">VoiceShift <tspan fill="#b3402a">AI</tspan></text>
+  <text x="70" y="278" font-size="16" fill="#6b6a66" font-family="ui-monospace,Menlo,monospace">local neural voice conversion</text>
+</svg>
