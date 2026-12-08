@@ -28,7 +28,7 @@
 <body>
 <header class="top"><div class="wrap">
   <a href="../">← CineMe AI</a>
-  <nav><a href="../docs/">Docs</a><a href="../../">All projects</a></nav>
+  <nav><a href="../docs/">Docs</a><a href="https://github.com/jai0812/cineme-ai" target="_blank" rel="noopener">Source</a><a href="../../">All projects</a></nav>
 </div></header>
 
 <main class="wrap">
@@ -73,10 +73,16 @@
   </div>
 
   <h2 style="font-family:var(--serif);font-size:24px;margin:20px 0 8px">Stage 2 — personalize (face swap)</h2>
-  <p>The studio has a second stage: replace the generated person's face with <b>your own photo</b> using FaceFusion
-    (inswapper_128), with the output labelled <b>AI-generated · face-replaced</b>. That stage is designed to stay
-    <b>private</b> — the photo and the personalized clip are kept on the machine and are not published here. The docs
-    explain exactly how it works.</p>
+  <p>The studio has a second stage: replace the generated person's face with <b>my own photo</b> using FaceFusion
+    (inswapper_128), with the output labelled <b>AI-generated · face-replaced</b>. Here's a sample of the Personalize
+    tab — my photo on the left, the generated clip in the middle, and the face-replaced result on the right:</p>
+  <figure style="margin:14px 0 6px">
+    <img src="media/personalize-sample.webp" alt="CineMe AI Personalize tab: my photo, the generated clip, and the AI-generated face-replaced output"
+         style="width:100%;border-radius:12px;border:1px solid var(--line);display:block" />
+    <figcaption style="font-size:14px;color:var(--muted);margin-top:8px">A sample of the studio (not the exact
+      original) — the personalized clip carries a burned-in <b>AI-GENERATED · FACE-REPLACED</b> label. Shown with my
+      consent; in normal use the photo stays local.</figcaption>
+  </figure>
   <p class="note">Everything above was produced locally on an Apple M5. Nothing was uploaded; the model weights live
     on the laptop. <a href="../docs/">Read how it works →</a></p>
 </main>
