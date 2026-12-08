@@ -7,10 +7,10 @@
 <meta name="description" content="Record your voice and convert the same words into another voice with a pretrained neural model — fully offline on a laptop. Play the demo or read how it was built." />
 <link rel="stylesheet" href="../assets/hub.css" />
 <style>
-  .split { display: grid; grid-template-columns: 1fr 260px; gap: 30px; align-items: center; }
-  .glyph { width: 260px; height: 200px; border-radius: 16px; border: 1px solid var(--line); background: var(--card);
-           display: flex; align-items: center; justify-content: center; box-shadow: 0 6px 0 var(--line); }
-  .glyph svg { width: 220px; height: auto; }
+  .split { display: grid; grid-template-columns: 1fr 320px; gap: 30px; align-items: center; }
+  .glyph { width: 320px; height: 210px; border-radius: 16px; border: 1px solid var(--line); overflow: hidden;
+           box-shadow: 0 6px 0 var(--line); }
+  .glyph img { width: 100%; height: 100%; object-fit: cover; display: block; }
   @media (max-width: 700px) { .split { grid-template-columns: 1fr; } .glyph { width: 100%; } }
 </style>
 </head>
@@ -29,22 +29,8 @@
         <b>different voice</b> — a warm female, a deep uncle, a cute kid, a robot. It runs <b>entirely on my laptop</b>:
         no cloud, no uploads, and after a one-time model download, <b>no internet at all</b>.</p>
     </div>
-    <div class="glyph" role="img" aria-label="Voice conversion diagram">
-      <svg viewBox="0 0 220 150" xmlns="http://www.w3.org/2000/svg" stroke-linecap="round">
-        <g transform="translate(14,34)">
-          <rect x="10" y="0" width="30" height="58" rx="15" fill="#1f2a44"/>
-          <path d="M2 38 a23 23 0 0 0 46 0" fill="none" stroke="#1f2a44" stroke-width="4.5"/>
-          <line x1="25" y1="61" x2="25" y2="80" stroke="#1f2a44" stroke-width="4.5"/>
-          <line x1="12" y1="80" x2="38" y2="80" stroke="#1f2a44" stroke-width="4.5"/>
-        </g>
-        <g stroke="#2563eb" stroke-width="4.5" transform="translate(84,75)">
-          <line x1="0" y1="-10" x2="0" y2="10"/><line x1="12" y1="-22" x2="12" y2="22"/><line x1="24" y1="-14" x2="24" y2="14"/>
-        </g>
-        <text x="130" y="82" font-size="22" fill="#b3402a" font-family="serif">→</text>
-        <g stroke="#16a34a" stroke-width="4.5" transform="translate(158,75)">
-          <line x1="0" y1="-26" x2="0" y2="26"/><line x1="14" y1="-12" x2="14" y2="12"/><line x1="28" y1="-30" x2="28" y2="30"/>
-        </g>
-      </svg>
+    <div class="glyph">
+      <img src="thumb.webp" alt="A singer at a microphone, voice turning into an AI voice" />
     </div>
   </section>
 
