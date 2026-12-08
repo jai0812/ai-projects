@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>CineMe AI — Jai Sharma</title>
+<meta name="description" content="Generate a short cinematic clip from a text prompt, then swap in your own face — all locally on a laptop (AnimateDiff + FaceFusion). Play the demo or read how it was built." />
+<link rel="stylesheet" href="../assets/hub.css" />
+<style>
+  .split { display: grid; grid-template-columns: 1fr 320px; gap: 30px; align-items: center; }
+  .glyph { width: 320px; height: 210px; border-radius: 16px; border: 1px solid var(--line); overflow: hidden;
+           box-shadow: 0 6px 0 var(--line); background: #0f1626; display:flex; align-items:center; justify-content:center; }
+  .glyph video { width: 100%; height: 100%; object-fit: cover; display: block; }
+  @media (max-width: 700px) { .split { grid-template-columns: 1fr; } .glyph { width: 100%; } }
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <a href="../">← All projects</a>
+  <nav><a href="play/">Play</a><a href="docs/">Docs</a></nav>
+</div></header>
+
+<main class="wrap">
+  <section class="hero split">
+    <div>
+      <div class="eyebrow">Project 04 · Text-to-video</div>
+      <h1>CineMe AI</h1>
+      <p class="lede">Type a cinematic prompt and a pretrained model <b>generates a short video clip</b> — then,
+        optionally, it swaps in <b>my own face</b>. It all runs <b>locally on a laptop</b> (Apple Silicon / MPS):
+        real diffusion video, no cloud, no training from scratch.</p>
+    </div>
+    <div class="glyph">
+      <video src="play/media/campus_generated.mp4" autoplay muted loop playsinline aria-label="A generated cinematic clip"></video>
+    </div>
+  </section>
+
+  <section class="choices" aria-label="Choose">
+    <a class="choice" href="play/">
+      <div class="big">▶ Play the demo</div>
+      <p>Watch the <b>real generated clip</b> this project made from a text prompt — with the exact prompt, the
+        sampled frames, and the real generation time on an M5 laptop. (A browser can't run a video-diffusion model,
+        so it's pre-rendered.)</p>
+    </a>
+    <a class="choice" href="docs/">
+      <div class="big">📖 Read the docs</div>
+      <p>The honest write-up: the two-stage pipeline (generate → personalize), why AnimateDiff and not the giant
+        models, what broke, the real numbers, and the privacy/safety design — explained simply.</p>
+    </a>
+  </section>
+</main>
+
+<footer><div class="wrap">Generation: AnimateDiff (motion adapter v1-5-3) over SD1.5 epiCRealism · Personalization: FaceFusion (inswapper_128) · Apple MPS · runs locally.</div></footer>
+</body>
+</html>

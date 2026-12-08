@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>How I built CineMe AI — docs</title>
+<meta name="description" content="The honest write-up: a local text-to-video studio (AnimateDiff) with optional face personalization (FaceFusion), the design, what broke, and the real numbers." />
+<link rel="stylesheet" href="../../assets/hub.css" />
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <a href="../">← CineMe AI</a>
+  <nav><a href="../play/">Play it</a><a href="../../">All projects</a></nav>
+</div></header>
+
+<main class="wrap narrow doc">
+  <section class="hero">
+    <div class="eyebrow">Docs · Project 04</div>
+    <h1>How I built CineMe AI</h1>
+    <p class="lede">Hey! The honest version — what the task wanted, what I actually built, the big trade-off I had to
+      make to fit it on a laptop, what broke, and the real numbers. No AI jargon required.</p>
+  </section>
+
+  <nav class="toc" aria-label="Contents"><b>Contents</b>
+    <ol>
+      <li><a href="#goal">The goal</a></li>
+      <li><a href="#tldr">TL;DR — what I ended up with</a></li>
+      <li><a href="#big">The big idea: two stages</a></li>
+      <li><a href="#arch">System design &amp; architecture</a></li>
+      <li><a href="#why">The big trade-off: why AnimateDiff, not the giant models</a></li>
+      <li><a href="#journey">What I tried, what broke, what I did</a></li>
+      <li><a href="#results">The real numbers</a></li>
+      <li><a href="#privacy">Privacy &amp; safety</a></li>
+      <li><a href="#limits">What's not great yet</a></li>
+      <li><a href="#stack">Tech stack &amp; how to run it</a></li>
+    </ol>
+  </nav>
+
+  <h2 id="goal">1. The goal</h2>
+  <p>Task 04 was a <b>text-to-video</b> project: type a sentence, get a short cinematic clip — and make it
+    <b>personal</b> by putting <i>my own</i> face in it. The constraint, like the rest of these projects:
+    <b>run it locally</b> on my laptop, reuse pretrained open models (don't train a video model from scratch), and
+    credit everything.</p>
+
+  <h2 id="tldr">2. TL;DR — what I ended up with</h2>
+  <ul>
+    <li>A local <b>studio app</b> (Gradio) that turns a prompt into a 2-second clip, then optionally swaps in my face.</li>
+    <li><b>Stage 1 — generate:</b> real text-to-video diffusion with <b>AnimateDiff</b> (a motion adapter on top of
+      the SD1.5 <b>epiCRealism</b> image model), running on Apple <b>MPS</b>.</li>
+    <li><b>Stage 2 — personalize:</b> <b>FaceFusion</b> (inswapper_128) replaces the generated face with my photo, and
+      the output is <b>labelled AI-generated · face-replaced</b>.</li>
+    <li>Four presets (campus, cyberpunk, space, mountain), a run manifest with every setting, tests, and an
+      evaluation script with real timings.</li>
+    <li>Everything local on an <b>Apple M5, 16&nbsp;GB</b>. No cloud, no training.</li>
+  </ul>
+  <p>You can <a href="../play/">watch a real generated clip</a> with the exact prompt and timing.</p>
+
+  <h2 id="big">3. The big idea: two stages</h2>
+  <p>I split the problem in two, because "make a video of me" is really two different jobs:</p>
+  <ul>
+    <li><b>Make a believable moving clip</b> from text (that's a video-diffusion model's job).</li>
+    <li><b>Make the face mine</b> (that's a face-swap model's job).</li>
+  </ul>
+  <p>Keeping them separate means each stage uses the right tool, and the face step is optional and clearly labelled —
+    so the generated clip on its own is just a fictional person, and personalization is a deliberate, private step.</p>
+
+  <h2 id="arch">4. System design &amp; architecture</h2>
+  <figure class="diagram">
+    <svg viewBox="0 0 860 250" xmlns="http://www.w3.org/2000/svg" font-family="monospace" font-size="13">
+      <defs><marker id="ar" markerWidth="9" markerHeight="9" refX="6" refY="4.5" orient="auto"><path d="M0 0 L9 4.5 L0 9 z" fill="#1f2a44"/></marker></defs>
+      <style>.b{fill:#fffdf8;stroke:#1f2a44;stroke-width:1.6}.k{fill:#b3402a;stroke:#8a2f1e;stroke-width:1.6}.t{fill:#1f2a44}.tw{fill:#fff}.l{stroke:#1f2a44;stroke-width:1.6;fill:none}</style>
+      <rect class="b" x="8" y="94" width="120" height="46" rx="8"/><text class="t" x="68" y="114" text-anchor="middle">Text prompt</text><text class="t" x="68" y="130" text-anchor="middle">+ preset</text>
+      <rect class="k" x="158" y="88" width="160" height="58" rx="8"/><text class="tw" x="238" y="110" text-anchor="middle">AnimateDiff</text><text class="tw" x="238" y="127" text-anchor="middle">(SD1.5 · MPS)</text>
+      <rect class="b" x="348" y="94" width="130" height="46" rx="8"/><text class="t" x="413" y="114" text-anchor="middle">original.mp4</text><text class="t" x="413" y="130" text-anchor="middle">fictional person</text>
+      <rect class="k" x="508" y="88" width="150" height="58" rx="8"/><text class="tw" x="583" y="110" text-anchor="middle">FaceFusion</text><text class="tw" x="583" y="127" text-anchor="middle">inswapper_128</text>
+      <rect class="b" x="688" y="94" width="164" height="46" rx="8"/><text class="t" x="770" y="112" text-anchor="middle">personalized.mp4</text><text class="t" x="770" y="128" text-anchor="middle">AI-labelled (private)</text>
+      <path class="l" d="M128 117 H158" marker-end="url(#ar)"/>
+      <path class="l" d="M318 117 H348" marker-end="url(#ar)"/>
+      <path class="l" d="M478 117 H508" marker-end="url(#ar)"/>
+      <path class="l" d="M658 117 H688" marker-end="url(#ar)"/>
+      <rect class="b" x="348" y="186" width="130" height="40" rx="8"/><text class="t" x="413" y="211" text-anchor="middle">my photo</text>
+      <path class="l" d="M413 186 V146" marker-end="url(#ar)"/>
+      <path class="l" d="M470 206 H583 V146" marker-end="url(#ar)"/>
+    </svg>
+    <figcaption>Two stages. Red = pretrained models (borrowed). The face step is optional, takes a local photo, and
+      its output is labelled and kept private.</figcaption>
+  </figure>
+
+  <h2 id="why">5. The big trade-off: why AnimateDiff, not the giant models</h2>
+  <p>The flashy open video models (Wan2.1, LTX-Video) need <b>huge</b> text encoders — Wan2.1 wants a ~22.7&nbsp;GB
+    encoder (~29&nbsp;GB download); LTX-Video a ~19&nbsp;GB one. My laptop has <b>16&nbsp;GB of memory total</b>.
+    They simply don't fit. AnimateDiff uses a small CLIP encoder + the SD1.5 backbone (~5–6&nbsp;GB) and still does
+    <b>genuine text-to-video diffusion</b>. So the honest engineering call was: pick the model that actually runs here
+    and does real work, not the biggest name that would crash.</p>
+
+  <h2 id="journey">6. What I tried, what broke, what I did</h2>
+  <div class="oops"><b>The big models didn't fit.</b> Measured the encoder sizes against 16&nbsp;GB and they blew the
+    budget. Switched to AnimateDiff, which does real diffusion video within memory.</div>
+  <div class="oops"><b>Two libraries that didn't want to coexist.</b> The video-generation stack and FaceFusion have
+    clashing dependencies. Fix: <b>two separate virtual environments</b> (`.venv-gen` and `.venv-face`) so neither
+    breaks the other.</div>
+  <div class="oops"><b>FaceFusion needs system ffmpeg.</b> Unlike the rest, the face stage really does need ffmpeg +
+    ffprobe installed — documented it clearly in setup rather than hiding it.</div>
+
+  <h2 id="results">7. The real numbers</h2>
+  <p>Measured on an Apple M5, 16&nbsp;GB, MPS (float16), captured 2026-12-07:</p>
+  <table>
+    <tr><th>Stage</th><th>Measured</th></tr>
+    <tr><td>Text → video (generation)</td><td><b>31.2 s</b> for a 2 s clip (16 frames, 8 fps, 256×256, 18 steps)</td></tr>
+    <tr><td>Face replacement</td><td><b>18.4 s</b> (inswapper_128)</td></tr>
+    <tr><td>Device</td><td>Apple MPS — no CUDA</td></tr>
+  </table>
+  <p>Short and small, yes — but it's <b>real diffusion video generated on a laptop</b>, with every setting recorded in
+    a per-run manifest so results are reproducible.</p>
+
+  <h2 id="privacy">8. Privacy &amp; safety</h2>
+  <ul>
+    <li>My photo stays in a local, gitignored folder — <b>processed on the machine, never uploaded or published</b>.</li>
+    <li>The generated subject is a <b>fictional adult</b>; FaceFusion's built-in safeguards are left on.</li>
+    <li>Every exported clip carries a burned-in <b>AI-generated / face-replaced</b> label. On this website I only
+      publish the generated (no-face) clip.</li>
+  </ul>
+
+  <h2 id="limits">9. What's not great yet</h2>
+  <ul>
+    <li><b>Short and low-res.</b> 2 seconds at 256×256 — the cost of fitting real video diffusion in 16&nbsp;GB.</li>
+    <li><b>Not fast.</b> ~30 s to generate plus ~18 s to swap; this isn't real-time.</li>
+    <li><b>Face swap is single-image.</b> One source photo; extreme angles or occlusion can wobble.</li>
+    <li><b>Small model = modest fidelity.</b> A bigger model on a bigger machine would look better; this is the
+      honest ceiling of a laptop build.</li>
+  </ul>
+
+  <h2 id="stack">10. Tech stack &amp; how to run it</h2>
+  <p><b>Generate:</b> AnimateDiff (motion adapter v1-5-3) + SD1.5 epiCRealism via 🤗 diffusers, Apple MPS.
+     <b>Personalize:</b> FaceFusion 3.9.2 (inswapper_128). <b>UI:</b> Gradio. <b>Video:</b> ffmpeg / imageio.
+     <b>Two envs</b> (generation vs. face swap) to avoid dependency clashes. <b>Python 3.12.</b></p>
+  <pre># generate one clip
+./.venv-gen/bin/python scripts/generate.py --preset campus --seed 42
+# swap in your own face (kept local)
+./.venv-gen/bin/python scripts/personalize.py --job &lt;job_id&gt; --source private/myface.jpg
+# studio UI
+./.venv-gen/bin/python app.py      # http://127.0.0.1:7871</pre>
+  <p style="color:var(--muted);font-size:15px">Built around pretrained open models (AnimateDiff, FaceFusion) — the
+    original contribution is the application: the pipeline, presets, manifest, validation and UI, not the models.</p>
+</main>
+
+<footer><div class="wrap">Project 04 of 5 · Generative AI final · built and documented by Jai Sharma · runs locally on Apple Silicon.</div></footer>
+</body>
+</html>

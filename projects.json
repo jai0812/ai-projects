@@ -41,12 +41,17 @@
   },
   {
     "slot": 4,
-    "title": "Project 4",
-    "summary": "Coming soon.",
-    "tags": [],
-    "href": "",
-    "thumb": "",
-    "status": "soon"
+    "title": "CineMe AI",
+    "summary": "Type a cinematic prompt and a pretrained model generates a short video clip locally — then optionally swaps in my own face. Real diffusion video on a laptop.",
+    "tags": [
+      "AnimateDiff",
+      "FaceFusion",
+      "text-to-video",
+      "Apple MPS"
+    ],
+    "href": "cineme-ai/",
+    "thumb": "cineme-ai/thumb.svg",
+    "status": "live"
   },
   {
     "slot": 5,
