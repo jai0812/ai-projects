@@ -1,6 +1,43 @@
 {
   "sources": [
     {
+      "key": "myvoice",
+      "text": "Hello everybody, my name is Jai Sharma and I'm a master's student at Boston University. Nice to meet you guys!",
+      "source": "myvoice__source.mp3",
+      "outputs": {
+        "aria": {
+          "file": "myvoice__aria.mp3",
+          "inference_s": 1.724,
+          "rtf": 0.186,
+          "effect": "none"
+        },
+        "atlas": {
+          "file": "myvoice__atlas.mp3",
+          "inference_s": 1.251,
+          "rtf": 0.135,
+          "effect": "none"
+        },
+        "uncle": {
+          "file": "myvoice__uncle.mp3",
+          "inference_s": 1.243,
+          "rtf": 0.134,
+          "effect": "deepen"
+        },
+        "pixie": {
+          "file": "myvoice__pixie.mp3",
+          "inference_s": 1.245,
+          "rtf": 0.134,
+          "effect": "kid"
+        },
+        "robo": {
+          "file": "myvoice__robo.mp3",
+          "inference_s": 1.36,
+          "rtf": 0.147,
+          "effect": "robot"
+        }
+      }
+    },
+    {
       "key": "stella",
       "text": "Please call Stella and ask her to bring these things from the store.",
       "source": "stella__source.mp3",

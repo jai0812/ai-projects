@@ -37,16 +37,16 @@
   <section class="hero" style="padding:48px 0 18px">
     <div class="eyebrow">Play · Project 03</div>
     <h1>Hear one recording become five voices</h1>
-    <p class="lede">Pick a sentence, then compare my <b>original</b> recording with each <b>converted</b> voice. Every
-      clip below was produced by the real model on my laptop — a browser can't run a 2&nbsp;GB voice model, so these
-      are pre-rendered. The inference times are the real ones.</p>
+    <p class="lede">Pick a source — starting with <b>my own real microphone recording</b> — then compare the
+      <b>original</b> with each <b>converted</b> voice. Every clip below was produced by the real model on my laptop
+      (a browser can't run a 2&nbsp;GB voice model, so these are pre-rendered). The inference times are the real ones.</p>
   </section>
 
   <div class="sent-tabs" id="tabs"></div>
   <div class="said" id="said">…</div>
 
   <div class="orig">
-    <b>🎤 Original — my voice</b> <span class="tag">source recording</span>
+    <b id="origTitle">🎤 Original</b> <span class="tag" id="origTag">source</span>
     <audio id="origAudio" controls preload="none"></audio>
   </div>
 
@@ -69,7 +69,11 @@ const vgrid = document.getElementById('vgrid');
 
 function render() {
   const s = DATA.sources[current];
+  const real = s.key === 'myvoice';
   said.innerHTML = '“' + s.text + '”';
+  document.getElementById('origTitle').textContent = real ? '🎤 Original — my real voice' : '🎤 Original';
+  const tag = document.getElementById('origTag');
+  tag.textContent = real ? 'real mic recording' : 'synthetic example';
   origAudio.src = 'audio/' + s.source;
   [...tabs.children].forEach((t, i) => t.classList.toggle('active', i === current));
   vgrid.innerHTML = '';
@@ -98,7 +102,9 @@ fetch('audio/manifest.json', { cache: 'no-cache' })
     d.sources.forEach((s, i) => {
       const b = document.createElement('button');
       b.className = 'tab';
-      b.textContent = s.text.length > 42 ? s.text.slice(0, 40) + '…' : s.text;
+      b.textContent = s.key === 'myvoice'
+        ? '🎤 My real voice'
+        : (s.text.length > 42 ? s.text.slice(0, 40) + '…' : s.text);
       b.onclick = () => { current = i; render(); };
       tabs.append(b);
     });
