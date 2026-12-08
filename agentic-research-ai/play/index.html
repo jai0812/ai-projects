@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Agentic Research AI — try it (replay)</title>
+<meta name="description" content="Step through a real recorded run of the local research agent: plan, search, write, self-critique, cited answer." />
+<link rel="stylesheet" href="../../assets/hub.css" />
+<style>
+  .bar { display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin: 6px 0 18px; }
+  .pill { font: 600 14px var(--sans); border:2px solid var(--line); background:var(--card); color:var(--ink);
+          border-radius:999px; padding:8px 14px; cursor:pointer; }
+  .pill[aria-pressed="true"] { border-color:var(--brick); color:var(--brick); box-shadow:0 2px 0 var(--brick); }
+  .run { min-height:48px; padding:0 22px; border-radius:10px; font-weight:700; cursor:pointer;
+         border:2px solid var(--brick); background:var(--brick); color:#fff; }
+  .run[disabled] { opacity:.5; cursor:default; }
+  .ghost { background:transparent; color:var(--brick); }
+  .banner { background:#fff6e0; border-left:4px solid #e0a000; padding:12px 16px; border-radius:6px; font-size:15px; }
+  .stage { display:grid; grid-template-columns:34px 1fr; gap:14px; align-items:start; opacity:.28;
+           transition:opacity .35s; padding:10px 0; border-bottom:1px solid var(--line); }
+  .stage.on { opacity:1; }
+  .dot { width:34px; height:34px; border-radius:50%; background:var(--card); border:2px solid var(--line);
+         display:flex; align-items:center; justify-content:center; font-size:17px; }
+  .stage.on .dot { border-color:var(--brick); }
+  .stage.done .dot { background:var(--brick); border-color:var(--brick); color:#fff; }
+  .stage h4 { margin:2px 0 4px; font:700 16px var(--sans); }
+  .stage .meta { font:13px/1.5 var(--mono); color:var(--muted); white-space:pre-wrap; }
+  .chips { display:flex; gap:18px; flex-wrap:wrap; margin:18px 0; }
+  .chip b { display:block; font:700 26px var(--serif); color:var(--navy); }
+  .chip span { font:12px var(--mono); color:var(--muted); text-transform:uppercase; letter-spacing:.08em; }
+  .answer { background:var(--card); border:1px solid var(--line); border-left:4px solid var(--brick);
+            border-radius:10px; padding:16px 18px; font-size:17px; }
+  .src { padding:10px 0; border-bottom:1px solid var(--line); font-size:15px; }
+  .src .q { font:12px var(--mono); color:var(--muted); }
+  .baseline { background:#fdeeea; border-left:4px solid var(--brick); border-radius:8px; padding:12px 16px; margin-top:8px; }
+  .hide { display:none; }
+  .grounded-yes { color:#1a7f37; } .grounded-no { color:var(--brick); }
+  .cite { font-weight:700; text-decoration:none; }
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <a href="../">← Agentic Research AI</a>
+  <nav><a href="../docs/">Docs</a><a href="../../">All projects</a></nav>
+</div></header>
+
+<main class="wrap narrow">
+  <section class="hero" style="padding:40px 0 10px">
+    <div class="eyebrow">Try it · recorded replay</div>
+    <h1 style="font-size:clamp(30px,5vw,44px)">Watch the agent think</h1>
+    <p class="banner" id="banner">Loading a real recorded run…</p>
+  </section>
+
+  <div class="bar" id="qbar" aria-label="Pick a question"></div>
+  <div class="bar">
+    <button class="run" id="runbtn" disabled>▶ Run replay</button>
+    <button class="run ghost" id="instant" disabled>Show instantly</button>
+    <label style="margin-left:auto; font-size:15px;"><input type="checkbox" id="showbase"> also show the baseline (no search)</label>
+  </div>
+
+  <section id="stages" aria-live="polite"></section>
+
+  <section id="result" class="hide">
+    <div class="chips">
+      <div class="chip"><b id="m-score">–</b><span>Critic score</span></div>
+      <div class="chip"><b id="m-grounded">–</b><span>Grounded</span></div>
+      <div class="chip"><b id="m-rounds">–</b><span>Search rounds</span></div>
+      <div class="chip"><b id="m-elapsed">–</b><span>Elapsed (real)</span></div>
+    </div>
+    <h3 style="font-family:var(--serif)">Answer</h3>
+    <div class="answer" id="answer"></div>
+    <h3 style="font-family:var(--serif); margin-top:26px">Sources <span id="src-count" style="color:var(--muted);font-size:16px"></span></h3>
+    <div id="sources"></div>
+    <div id="base-wrap" class="hide">
+      <h3 style="font-family:var(--serif); margin-top:26px">Baseline — same model, no search (unverified)</h3>
+      <div class="baseline" id="baseline"></div>
+    </div>
+  </section>
+
+  <section style="margin:40px 0 10px">
+    <h3 style="font-family:var(--serif)">Want the real thing?</h3>
+    <p>This replay shows a run I captured on my laptop. The actual agent runs locally — the model never leaves your
+      machine. To run it live:</p>
+    <pre style="background:var(--navy);color:#eef;padding:14px;border-radius:10px;overflow-x:auto;font:13px/1.5 var(--mono)">brew install ollama &amp;&amp; ollama serve &amp;
+ollama pull qwen2.5:1.5b
+python3.12 -m venv .venv &amp;&amp; .venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python -m streamlit run app.py --server.address 127.0.0.1</pre>
+    <p style="color:var(--muted);font-size:15px">Full setup, tests and evaluation are in the <a href="../docs/">docs</a>.</p>
+  </section>
+</main>
+
+<footer><div class="wrap">Replay of a real run · model runs locally via Ollama · no AI runs in this page.</div></footer>
+
+<script>
+const E = (id)=>document.getElementById(id);
+let DATA=null, cur=0, busy=false;
+
+function esc(s){ return (s||'').replace(/[&<>]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])); }
+
+// Build the ordered stage list for a run from its real trace + fields.
+function stagesFor(run){
+  const t = run.agent.trace || [];
+  const out = [];
+  const plan = t.find(x=>x.startsWith('planner queries'));
+  out.push({icon:'🧭', title:'Planner', body: plan ? plan.replace('planner queries: ','') : '(question used as query)'});
+  const searches = t.filter(x=>x.startsWith('search '));
+  searches.forEach(s=> out.push({icon:'🔎', title:'Web search (live DDGS)', body:s}));
+  const ev = t.filter(x=>x.includes('evidence'));
+  out.push({icon:'🗂️', title:'Evidence normalized', body: ev.join('\n') || (run.agent.sources.length+' sources')});
+  out.push({icon:'✍️', title:'Writer — cited answer', body:'Draft answer written, each claim cited to a source id.'});
+  const crit = t.find(x=>x.includes('critic total'));
+  out.push({icon:'🧪', title:'Critic — self-evaluation', body: crit || ('total '+run.agent.score+'/10')});
+  const refine = t.find(x=>x.includes('refinement') || x.includes('round 2'));
+  if (refine) out.push({icon:'🔁', title:'Refinement (follow-up search)', body: t.filter(x=>x.includes('round 2')||x.includes('refinement')).join('\n')});
+  out.push({icon:'✅', title:'Select best valid candidate', body:'Highest-scoring answer with valid citations is returned.'});
+  return out;
+}
+
+function renderAnswer(run){
+  const reg = {}; run.agent.sources.forEach(s=> reg[s.id]=s.url);
+  const html = esc(run.agent.answer).replace(/\[(S\d+)\]/g, (m,id)=> reg[id]? `<a class="cite" href="${reg[id]}" target="_blank" rel="noopener">[${id}]</a>` : m);
+  E('answer').innerHTML = html;
+  E('m-score').textContent = run.agent.score+'/10';
+  const g = E('m-grounded'); g.textContent = run.agent.grounded?'yes':'no'; g.className = run.agent.grounded?'grounded-yes':'grounded-no';
+  E('m-rounds').textContent = run.agent.rounds;
+  E('m-elapsed').textContent = run.agent.elapsed.toFixed(1)+'s';
+  E('src-count').textContent = '('+run.agent.sources.length+')';
+  E('sources').innerHTML = run.agent.sources.map(s=>
+    `<div class="src"><b>[${s.id}]</b> <a href="${s.url}" target="_blank" rel="noopener">${esc(s.title||s.url)}</a>`+
+    (s.snippet?`<div style="color:#555">${esc(s.snippet)}${s.snippet.length>=200?'…':''}</div>`:'')+
+    `<div class="q">found via query: ${esc(s.query)}</div></div>`).join('');
+  const showB = E('showbase').checked;
+  E('base-wrap').className = showB ? '' : 'hide';
+  if(showB) E('baseline').textContent = run.baseline.answer;
+}
+
+async function play(run, instant){
+  if(busy) return; busy=true;
+  E('runbtn').disabled=true; E('instant').disabled=true;
+  E('result').className='hide';
+  const stages = stagesFor(run);
+  const host = E('stages'); host.innerHTML='';
+  const els = stages.map(st=>{
+    const d=document.createElement('div'); d.className='stage';
+    d.innerHTML=`<div class="dot">${st.icon}</div><div><h4>${esc(st.title)}</h4><div class="meta">${esc(st.body)}</div></div>`;
+    host.appendChild(d); return d;
+  });
+  const step = instant? 0 : Math.min(650, 4200/els.length);
+  for(let i=0;i<els.length;i++){
+    els[i].classList.add('on');
+    if(!instant) await new Promise(r=>setTimeout(r, step));
+    els[i].classList.add('done');
+  }
+  renderAnswer(run);
+  E('result').className='';
+  E('result').scrollIntoView({behavior: instant?'auto':'smooth', block:'nearest'});
+  busy=false; E('runbtn').disabled=false; E('instant').disabled=false;
+}
+
+function pick(i){
+  cur=i;
+  [...E('qbar').children].forEach((b,j)=> b.setAttribute('aria-pressed', j===i));
+  E('stages').innerHTML=''; E('result').className='hide';
+}
+
+fetch('run-data.json').then(r=>r.json()).then(d=>{
+  DATA=d;
+  E('banner').innerHTML = `<b>This is a recorded replay of a real run</b> captured ${d.captured} on ${esc(d.os)}, model <code>${d.model}</code>. `+
+    `The model runs locally via Ollama — no AI runs in this page. Pick a question and press Run.`;
+  d.runs.forEach((run,i)=>{
+    const b=document.createElement('button'); b.className='pill'; b.textContent=run.question;
+    b.onclick=()=>pick(i); E('qbar').appendChild(b);
+  });
+  pick(0);
+  E('runbtn').disabled=false; E('instant').disabled=false;
+  E('runbtn').onclick=()=>play(DATA.runs[cur], false);
+  E('instant').onclick=()=>play(DATA.runs[cur], true);
+  E('showbase').onchange=()=>{ if(E('result').className==='') renderAnswer(DATA.runs[cur]); };
+}).catch(e=>{ E('banner').textContent='Could not load run data: '+e; });
+</script>
+</body>
+</html>

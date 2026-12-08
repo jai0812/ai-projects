@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Agentic Research AI — Jai Sharma</title>
+<meta name="description" content="A local LLM research assistant: it plans searches, reads the real web, writes a cited answer, then critiques itself. Try the replay or read how it was built." />
+<link rel="stylesheet" href="../assets/hub.css" />
+<style>
+  .split { display: grid; grid-template-columns: 1fr 260px; gap: 30px; align-items: center; }
+  .glyph { width: 260px; height: 200px; border-radius: 16px; border: 1px solid var(--line); background: var(--card);
+           display: flex; align-items: center; justify-content: center; box-shadow: 0 6px 0 var(--line); }
+  .glyph svg { width: 210px; height: auto; }
+  @media (max-width: 700px) { .split { grid-template-columns: 1fr; } .glyph { width: 100%; } }
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <a href="../">← All projects</a>
+  <nav><a href="play/">Try it</a><a href="docs/">Docs</a></nav>
+</div></header>
+
+<main class="wrap">
+  <section class="hero split">
+    <div>
+      <div class="eyebrow">Project 02 · Task 3 (Agentic AI)</div>
+      <h1>Agentic Research AI</h1>
+      <p class="lede">You ask a question. A small AI model running <b>on my own laptop</b> plans search queries,
+        searches the <b>real web</b>, writes an answer with <b>citations</b>, then a second pass <b>critiques its
+        own answer</b> and can search again. No cloud AI, no paid API — just a 1.5-billion-parameter model and
+        the internet for search.</p>
+    </div>
+    <div class="glyph" role="img" aria-label="Agent loop diagram">
+      <svg viewBox="0 0 210 150" xmlns="http://www.w3.org/2000/svg" fill="none" stroke="#b3402a" stroke-width="2.4">
+        <rect x="78" y="6" width="54" height="26" rx="6" fill="#fffdf8"/><text x="105" y="23" font-size="11" fill="#1f2a44" text-anchor="middle" stroke="none" font-family="monospace">Plan</text>
+        <rect x="150" y="62" width="54" height="26" rx="6" fill="#fffdf8"/><text x="177" y="79" font-size="11" fill="#1f2a44" text-anchor="middle" stroke="none" font-family="monospace">Search</text>
+        <rect x="78" y="118" width="54" height="26" rx="6" fill="#fffdf8"/><text x="105" y="135" font-size="11" fill="#1f2a44" text-anchor="middle" stroke="none" font-family="monospace">Write</text>
+        <rect x="6" y="62" width="54" height="26" rx="6" fill="#fffdf8"/><text x="33" y="79" font-size="11" fill="#1f2a44" text-anchor="middle" stroke="none" font-family="monospace">Critic</text>
+        <path d="M132 20 q40 2 46 40" marker-end="url(#a)"/>
+        <path d="M177 88 q-6 40 -45 44" marker-end="url(#a)"/>
+        <path d="M78 131 q-40 -2 -45 -42" marker-end="url(#a)"/>
+        <path d="M33 62 q6 -40 45 -44" marker-end="url(#a)" stroke-dasharray="4 3"/>
+        <defs><marker id="a" markerWidth="8" markerHeight="8" refX="5" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8 z" fill="#b3402a" stroke="none"/></marker></defs>
+      </svg>
+    </div>
+  </section>
+
+  <section class="choices" aria-label="Choose">
+    <a class="choice" href="play/">
+      <div class="big">▶ Try it (replay)</div>
+      <p>Step through a <b>real recorded run</b> — watch it plan, search, write and self-critique, then see the
+        cited answer. The model runs locally, so this page replays a run I captured, rather than doing live AI.</p>
+    </a>
+    <a class="choice" href="docs/">
+      <div class="big">📖 Read the docs</div>
+      <p>The honest write-up: what the task asked, what I tried that broke, the system design and architecture,
+        and the baseline-vs-agent results — explained simply.</p>
+    </a>
+  </section>
+</main>
+
+<footer><div class="wrap">Model: Qwen2.5-1.5B (Apache-2.0) via Ollama, local · Search: DDGS · UI: Streamlit · Orchestration: plain Python</div></footer>
+</body>
+</html>

@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>How I built Agentic Research AI — docs</title>
+<meta name="description" content="The honest write-up: what I built, what I tried, what broke, and the system design behind a local LLM research agent." />
+<link rel="stylesheet" href="../../assets/hub.css" />
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <a href="../">← Agentic Research AI</a>
+  <nav><a href="../play/">Try it</a><a href="../../">All projects</a></nav>
+</div></header>
+
+<main class="wrap narrow doc">
+  <section class="hero">
+    <div class="eyebrow">Docs · Project 02</div>
+    <h1>How I built Agentic Research AI</h1>
+    <p class="lede">Hey! This is the honest version — what the assignment wanted, what I actually built, the things
+      I tried that broke, and how all the pieces fit together. I kept it friendly on purpose; you shouldn't need to
+      be an AI person to follow it.</p>
+  </section>
+
+  <nav class="toc" aria-label="Contents"><b>Contents</b>
+    <ol>
+      <li><a href="#goal">The goal</a></li>
+      <li><a href="#tldr">TL;DR — what I ended up with</a></li>
+      <li><a href="#big">The big idea: one small model, four jobs</a></li>
+      <li><a href="#arch">System design &amp; architecture</a></li>
+      <li><a href="#parts">What each part does</a></li>
+      <li><a href="#journey">The journey: what I tried, what broke, what I did</a></li>
+      <li><a href="#results">Does it actually help? (baseline vs agent)</a></li>
+      <li><a href="#testing">How I know it works (testing)</a></li>
+      <li><a href="#limits">What's not great yet</a></li>
+      <li><a href="#stack">Tech stack &amp; how to run it</a></li>
+    </ol>
+  </nav>
+
+  <h2 id="goal">1. The goal</h2>
+  <p>The task (Task 3, "agentic AI") was: build a research assistant that doesn't just answer from memory, but
+    actually <b>goes and searches the web, reads the evidence, and checks its own work</b> before giving you an
+    answer with sources. The catch: <b>the AI has to run locally</b> — no ChatGPT API, no paid cloud model. The
+    internet is only allowed for the web search part.</p>
+  <p>So the whole thing runs on a tiny model on my own laptop. That's the fun constraint: can a 1.5-billion-parameter
+    model (small, by today's standards) still be useful if you give it tools and make it check itself?</p>
+
+  <h2 id="tldr">2. TL;DR — what I ended up with</h2>
+  <ul>
+    <li>A working research agent using the <b>Reflection / Evaluator–Optimizer</b> pattern: it plans, searches,
+      writes, then <b>critiques its own answer</b> and can search a second time if it's not happy.</li>
+    <li>Runs <b>Qwen2.5-1.5B</b> (Apache-2.0 licensed) locally through <b>Ollama</b>. Real web search via
+      <b>DDGS</b>. Everything orchestrated in plain Python — no LangChain.</li>
+    <li>Every claim is <b>cited</b> like <code>[S1]</code>, and I check in Python that those citations point at
+      sources that were actually retrieved — the model can't invent a link.</li>
+    <li>A small <b>Streamlit</b> app shows each stage live. There's also a <b>baseline mode</b> (same model, no
+      search) so you can compare.</li>
+    <li><b>20 unit tests</b> pass, plus a <b>real end-to-end evaluation</b> on 3 questions with honest numbers.</li>
+  </ul>
+  <p>You can <a href="../play/">step through a recorded run here</a>.</p>
+
+  <h2 id="big">3. The big idea: one small model, four jobs</h2>
+  <p>People hear "agents" and picture a bunch of different AIs talking to each other. Mine is simpler and honestly
+    more practical: <b>it's one small model that I prompt in four different ways</b>. Same weights, different job each
+    time:</p>
+  <ul>
+    <li><b>Planner</b> — "turn this question into 1–2 good search queries."</li>
+    <li><b>Writer</b> — "here's the question and the evidence; write a cited answer."</li>
+    <li><b>Critic</b> — "score this answer 0–2 on five things and say what's missing."</li>
+    <li><b>Baseline</b> — "just answer from memory, no searching" (only for comparison).</li>
+  </ul>
+  <p>These are <b>roles, not four models</b>. I say that clearly because it matters: I'm not pretending to have a big
+    multi-agent system. The "agentic" part is the <b>loop</b> — write, criticize, maybe search again — not having
+    many models.</p>
+
+  <h2 id="arch">4. System design &amp; architecture</h2>
+  <p>The flow is a loop with a hard limit so it can never get stuck going forever (at most <b>2 search rounds</b>):</p>
+  <figure class="diagram">
+    <svg viewBox="0 0 860 300" xmlns="http://www.w3.org/2000/svg" font-family="monospace" font-size="13">
+      <defs><marker id="ar" markerWidth="9" markerHeight="9" refX="6" refY="4.5" orient="auto"><path d="M0 0 L9 4.5 L0 9 z" fill="#1f2a44"/></marker></defs>
+      <style>.b{fill:#fffdf8;stroke:#1f2a44;stroke-width:1.6}.k{fill:#b3402a;stroke:#8a2f1e;stroke-width:1.6}.t{fill:#1f2a44}.tw{fill:#fff}.l{stroke:#1f2a44;stroke-width:1.6;fill:none}.d{stroke:#b3402a;stroke-width:1.6;fill:none;stroke-dasharray:5 4}</style>
+      <rect class="b" x="8" y="120" width="96" height="44" rx="8"/><text class="t" x="56" y="140" text-anchor="middle">User</text><text class="t" x="56" y="156" text-anchor="middle">question</text>
+      <rect class="k" x="134" y="120" width="96" height="44" rx="8"/><text class="tw" x="182" y="140" text-anchor="middle">Planner</text><text class="tw" x="182" y="156" text-anchor="middle">queries</text>
+      <rect class="b" x="260" y="120" width="104" height="44" rx="8"/><text class="t" x="312" y="140" text-anchor="middle">Web search</text><text class="t" x="312" y="156" text-anchor="middle">DDGS (live)</text>
+      <rect class="b" x="394" y="120" width="104" height="44" rx="8"/><text class="t" x="446" y="140" text-anchor="middle">Evidence</text><text class="t" x="446" y="156" text-anchor="middle">S1…Sn</text>
+      <rect class="k" x="528" y="120" width="96" height="44" rx="8"/><text class="tw" x="576" y="140" text-anchor="middle">Writer</text><text class="tw" x="576" y="156" text-anchor="middle">cited</text>
+      <rect class="k" x="654" y="120" width="96" height="44" rx="8"/><text class="tw" x="702" y="140" text-anchor="middle">Critic</text><text class="tw" x="702" y="156" text-anchor="middle">score 0–10</text>
+      <path class="l" d="M104 142 H134" marker-end="url(#ar)"/>
+      <path class="l" d="M230 142 H260" marker-end="url(#ar)"/>
+      <path class="l" d="M364 142 H394" marker-end="url(#ar)"/>
+      <path class="l" d="M498 142 H528" marker-end="url(#ar)"/>
+      <path class="l" d="M624 142 H654" marker-end="url(#ar)"/>
+      <polygon class="b" points="702,196 762,226 702,256 642,226"/><text class="t" x="702" y="223" text-anchor="middle">good</text><text class="t" x="702" y="238" text-anchor="middle">enough?</text>
+      <path class="l" d="M702 164 V196" marker-end="url(#ar)"/>
+      <rect class="b" x="610" y="36" width="184" height="40" rx="8"/><text class="t" x="702" y="61" text-anchor="middle">YES → best valid answer</text>
+      <path class="l" d="M762 226 H812 V56 H794" marker-end="url(#ar)"/>
+      <path class="d" d="M642 226 H330 V164" marker-end="url(#ar)"/>
+      <text fill="#b3402a" x="430" y="246" text-anchor="middle">NO (once): one follow-up search, then re-write + re-critique</text>
+      <rect class="b" x="8" y="36" width="150" height="40" rx="8"/><text class="t" x="83" y="56" text-anchor="middle">Answer + sources</text><text class="t" x="83" y="70" text-anchor="middle" font-size="11">+ full trace</text>
+      <path class="l" d="M610 56 H158" marker-end="url(#ar)"/>
+    </svg>
+    <figcaption>The bounded reflection loop. Solid = normal path; red dashed = the one allowed follow-up search if
+      the critic scores below 8/10. The score is added up in Python, not by the model.</figcaption>
+  </figure>
+
+  <h2 id="parts">5. What each part does</h2>
+  <h3>Planner</h3>
+  <p>Takes your question and returns 1–2 short search queries as strict JSON. If the model returns junk, I just fall
+    back to using your raw question as the query. No model output ever becomes a command — it's only ever treated as
+    data.</p>
+  <h3>Search &amp; evidence</h3>
+  <p>Runs the queries through DDGS (a web-search library). I normalize every hit into a tidy record with a stable id
+    (<code>S1</code>, <code>S2</code>…), title, URL, snippet and which query found it. I <b>dedupe by URL</b>, cap it
+    at ~8 sources, and <b>skip anything that isn't a public http(s) link</b> (so it can't be tricked into fetching
+    internal addresses). Search text is always treated as untrusted data.</p>
+  <h3>Writer</h3>
+  <p>Gets the question + numbered evidence and writes a concise answer, citing sources like <code>[S1]</code>. Then
+    the important bit: <b>I validate every citation in Python</b> against the real retrieved ids. If it cites an id
+    that doesn't exist, the answer is marked "not grounded." The source links on screen come from my evidence list,
+    never from text the model wrote.</p>
+  <h3>Critic</h3>
+  <p>Scores the answer 0–2 on five things (relevance, factual support, citation coverage, completeness, uncertainty
+    handling) and can suggest one follow-up query. I <b>add the total up in Python</b> — I don't trust the model to
+    do its own arithmetic. If the score is below 8/10 or citations are weak, the agent does exactly one more search,
+    merges the new evidence, and tries again. Then it keeps the best answer that has valid citations.</p>
+
+  <h2 id="journey">6. The journey: what I tried, what broke, what I did</h2>
+  <div class="oops"><b>Ollama wasn't even installed.</b> First thing, my environment check found no local model
+    runner at all. Fix: installed Ollama with Homebrew, started the server, and pulled <code>qwen2.5:1.5b</code>
+    (~986 MB). I picked the 1.5B specifically because it's <b>Apache-2.0</b> licensed (the 3B tag has a different
+    license), and the assignment cares about using properly-licensed open models.</div>
+  <div class="oops"><b>My default Python was too new.</b> The system had Python 3.14, which is so new that some
+    packages (Streamlit, Pydantic) don't have ready-to-install builds yet. Fix: used Python 3.12 in a separate
+    virtual environment so nothing on my system got touched.</div>
+  <div class="oops"><b>Web search returned nothing.</b> The very first search threw "No results found." Turned out
+    the default search backend (and DuckDuckGo) were rate-limiting me. Fix: I made the search try a list of backends
+    in order — Google, Yahoo, Bing… — and use the first that actually returns results, with one retry. If they all
+    fail, the agent honestly says "evidence insufficient" instead of making something up.</div>
+  <div class="oops"><b>The answers were… short.</b> A 1.5B model gives correct but very brief answers (sometimes one
+    sentence). I didn't try to hide this. It's a real limitation of using a tiny local model, and it shows up in my
+    results below. I'd rather report it than fake longer answers.</div>
+  <p>A couple of design calls I'm happy with: summing the critic score in Python (so a model that's bad at math can't
+    mess up its own grade), and rendering source links from my own evidence list (so the model literally cannot
+    invent a URL).</p>
+
+  <h2 id="results">7. Does it actually help? (baseline vs agent)</h2>
+  <p>I ran the same 3 questions two ways on the <i>same</i> local model: once as a plain "answer from memory"
+    baseline, once through the full agent. Then I read the answers against the real sources and scored factual
+    accuracy 0–2 by hand. These are real numbers from an actual run (captured 2026-12-07):</p>
+  <table>
+    <tr><th>Question</th><th>Baseline factual</th><th>Agent factual</th><th>Agent score</th><th>Agent time</th></tr>
+    <tr><td>Python list vs tuple</td><td>1 / 2</td><td>2 / 2</td><td>8/10</td><td>~7 s</td></tr>
+    <tr><td>Capital of Australia (&amp; why not Sydney)</td><td>0 / 2</td><td>2 / 2</td><td>8/10</td><td>~8 s</td></tr>
+    <tr><td>Git merge vs rebase</td><td>1 / 2</td><td>2 / 2</td><td>10/10</td><td>~6 s</td></tr>
+    <tr><th>Mean</th><th>0.67 / 2</th><th>2.00 / 2</th><th></th><th></th></tr>
+  </table>
+  <p><b>The honest story:</b> grounding the answers in real search made them <b>more accurate</b>. The clearest case
+    was Australia — the baseline confidently made stuff up (it claimed Sydney had once been the capital, which was
+    never true, and misplaced a famous building). The agent got it right and cited Wikipedia and Britannica.</p>
+  <p><b>But it's not a free win:</b> the agent is <b>~3× slower</b> (it's doing real searches plus several model
+    calls), and its answers are <b>shorter</b>. Also, the critic is a bit generous — it gave one thin answer 8/10 —
+    so I treat its scores as a helpful signal, <b>not</b> as proof the answer is correct.</p>
+
+  <h2 id="testing">8. How I know it works (testing)</h2>
+  <p>20 unit tests with the model and search <b>mocked</b> (so they're fast and don't need the internet). They check
+    the stuff that's easy to get wrong: duplicate sources get removed, bad citations get rejected, a low score
+    triggers <b>exactly one</b> follow-up (not an endless loop), the higher valid answer is kept, "no results" is
+    handled gracefully, broken JSON from the model gets one repair attempt, and the baseline never calls search.</p>
+  <p class="note">Mocked tests prove the <i>plumbing</i> is right — they are <b>not</b> proof the AI ran. For that I
+    keep a separate <b>real</b> end-to-end run with actual outputs, sources, timings and the model tag recorded.</p>
+
+  <h2 id="limits">9. What's not great yet</h2>
+  <ul>
+    <li><b>Small model = shallow answers.</b> Correct but brief. A bigger local model would read better.</li>
+    <li><b>The critic isn't truth.</b> It's the same small model grading itself; it can be over-generous.</li>
+    <li><b>Valid citation ≠ proof.</b> I check that a cited source exists, not that it truly supports the sentence —
+      a human still has to read the page to be sure.</li>
+    <li><b>Snippets only.</b> I use search snippets, not full page text, to keep it fast and safe.</li>
+    <li><b>Search is flaky and needs internet.</b> Backends rate-limit; offline, the agent just says it can't find
+      evidence rather than guessing.</li>
+    <li><b>Slower than a plain answer</b> — the price of actually searching and checking.</li>
+  </ul>
+
+  <h2 id="stack">10. Tech stack &amp; how to run it</h2>
+  <p><b>Model:</b> Qwen2.5-1.5B-Instruct (Apache-2.0), Q4_K_M, served locally by Ollama.
+     <b>Search:</b> DDGS. <b>Validation:</b> Pydantic. <b>UI:</b> Streamlit. <b>Tests:</b> pytest.
+     <b>Orchestration:</b> plain Python 3.12 — no LangChain/LangGraph.</p>
+  <pre>brew install ollama &amp;&amp; ollama serve &amp;
+ollama pull qwen2.5:1.5b
+python3.12 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python -m pytest -q                 # 20 tests
+.venv/bin/python -m streamlit run app.py --server.address 127.0.0.1</pre>
+  <p style="color:var(--muted);font-size:15px">Nothing about you is sent anywhere: the model runs on the machine,
+    and only the web-search queries go out. There's no account, database or cloud AI.</p>
+</main>
+
+<footer><div class="wrap">Project 02 of 5 · Generative AI final · built and documented by Jai Sharma · the model runs locally.</div></footer>
+</body>
+</html>
