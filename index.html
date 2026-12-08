@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Generative AI Projects — Jai Sharma</title>
+<meta name="description" content="Five Generative AI final-term projects by Jai Sharma. Play them or read how they were built." />
+<link rel="stylesheet" href="assets/hub.css" />
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <a href="./">ai.sharmajai.com</a>
+  <nav><a href="https://sharmajai.com">Main site</a></nav>
+</div></header>
+
+<main class="wrap">
+  <section class="hero">
+    <div class="eyebrow">Generative AI · Final term</div>
+    <h1>Five AI projects</h1>
+    <p class="lede">My final-term projects for the Generative AI course. Open one to either <b>play / try it</b> or read the
+      <b>docs</b>: what I built, what I tried that didn't work, and how the whole thing fits together.</p>
+  </section>
+
+  <!-- Cards come from projects.json, so adding a project = edit one JSON entry + add a folder. -->
+  <section class="grid" id="grid" aria-label="Projects">
+    <article class="card live">
+      <div class="num">01</div><h3>AI Campus Runner</h3>
+      <p>A 2D endless runner where the runner has my real face.</p>
+      <div class="btns"><a class="btn primary" href="campus-runner/">Open</a></div>
+    </article>
+  </section>
+</main>
+
+<footer><div class="wrap">Built by Jai Sharma · Boston University · Static site on GitHub Pages</div></footer>
+
+<script>
+  // Render the five slots from projects.json (the static card above is the no-JS fallback).
+  fetch('projects.json', { cache: 'no-cache' })
+    .then((r) => r.json())
+    .then((projects) => {
+      const grid = document.getElementById('grid');
+      grid.innerHTML = '';
+      for (const p of projects) {
+        const live = p.status === 'live';
+        const card = document.createElement('article');
+        card.className = 'card ' + (live ? 'live' : 'soon');
+        const thumb = document.createElement('div');
+        thumb.className = 'thumb';
+        if (p.thumb) thumb.style.backgroundImage = `url("${p.thumb}")`;
+        const num = document.createElement('div');
+        num.className = 'num';
+        num.textContent = String(p.slot).padStart(2, '0') + (live ? '' : ' · coming soon');
+        const h = document.createElement('h3');
+        h.textContent = p.title;
+        const tags = document.createElement('div');
+        for (const t of p.tags || []) {
+          const s = document.createElement('span');
+          s.className = 'tag';
+          s.textContent = t;
+          tags.append(s);
+        }
+        const text = document.createElement('p');
+        text.textContent = p.summary;
+        card.append(thumb, num, h, text);
+        if (p.tags && p.tags.length) { tags.style.marginBottom = '14px'; card.insertBefore(tags, text); }
+        if (live && p.href) {
+          const btns = document.createElement('div');
+          btns.className = 'btns';
+          btns.innerHTML = `<a class="btn primary" href="${p.href}">Open project</a>`;
+          card.append(btns);
+        }
+        grid.append(card);
+      }
+    })
+    .catch(() => { /* keep the static fallback */ });
+</script>
+</body>
+</html>

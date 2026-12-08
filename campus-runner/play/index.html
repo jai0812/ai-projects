@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="description" content="AI Campus Runner — a 2D browser endless runner." />
+    <link rel="icon" type="image/svg+xml" href="/campus-runner/play/favicon.svg" />
+    <title>AI Campus Runner</title>
+    <script type="module" crossorigin src="/campus-runner/play/assets/index-OaIfkLUS.js"></script>
+    <link rel="stylesheet" crossorigin href="/campus-runner/play/assets/index-CnhtjAh-.css">
+  </head>
+  <body>
+    <main>
+      <h1 class="visually-hidden">AI Campus Runner</h1>
+      <!-- Shown only on phones held upright (CSS): the 16:9 game is bigger sideways. -->
+      <p id="rotate-hint" class="rotate-hint">Turn your phone sideways for a bigger game ↻</p>
+      <div id="game" aria-label="AI Campus Runner game"></div>
+
+      <!-- Real HTML buttons: big touch targets, keyboard-focusable, screen-reader labelled. -->
+      <div id="controls" role="group" aria-label="Game controls">
+        <button id="btn-primary" class="btn" type="button">Start</button>
+        <button id="btn-slide" class="btn" type="button" disabled>Slide</button>
+        <button id="btn-pause" class="btn secondary" type="button" aria-pressed="false" disabled>Pause</button>
+        <button id="btn-sound" class="btn secondary small" type="button" aria-pressed="false">Sound: on</button>
+        <p class="hint">Space / ↑ / W jump · ↓ / S slide · P pause · R restart · M menu</p>
+      </div>
+
+      <!-- Announces state changes ("Paused", "Game over") to screen readers. -->
+      <p id="status" class="visually-hidden" aria-live="polite"></p>
+    </main>
+  </body>
+</html>

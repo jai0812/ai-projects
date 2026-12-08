@@ -1,0 +1,15 @@
+[
+  {
+    "slot": 1,
+    "title": "AI Campus Runner",
+    "summary": "A 2D endless runner where the runner has my real face — cut out locally with U²-Net and MediaPipe, then stuck on an animated body.",
+    "tags": ["Phaser 3", "U²-Net", "MediaPipe"],
+    "href": "campus-runner/",
+    "thumb": "campus-runner/face.png",
+    "status": "live"
+  },
+  { "slot": 2, "title": "Project 2", "summary": "Coming soon.", "tags": [], "href": "", "thumb": "", "status": "soon" },
+  { "slot": 3, "title": "Project 3", "summary": "Coming soon.", "tags": [], "href": "", "thumb": "", "status": "soon" },
+  { "slot": 4, "title": "Project 4", "summary": "Coming soon.", "tags": [], "href": "", "thumb": "", "status": "soon" },
+  { "slot": 5, "title": "Project 5", "summary": "Coming soon.", "tags": [], "href": "", "thumb": "", "status": "soon" }
+]

@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>AI Campus Runner — Jai Sharma</title>
+<meta name="description" content="A 2D endless runner with my real face on the runner. Play it or read how it was built." />
+<link rel="stylesheet" href="../assets/hub.css" />
+<style>
+  .split { display: grid; grid-template-columns: 1fr 220px; gap: 30px; align-items: center; }
+  .face { width: 220px; height: 220px; border-radius: 50%; background: #dfe8f3 url(face.png) center bottom / 92% no-repeat; border: 6px solid var(--card); box-shadow: 0 0 0 2px var(--line); }
+  @media (max-width: 700px) { .split { grid-template-columns: 1fr; } .face { width: 150px; height: 150px; } }
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <a href="../">← All projects</a>
+  <nav><a href="play/">Play</a><a href="docs/">Docs</a></nav>
+</div></header>
+
+<main class="wrap">
+  <section class="hero split">
+    <div>
+      <div class="eyebrow">Project 01 · Task 2 (2D game)</div>
+      <h1>AI Campus Runner</h1>
+      <p class="lede">An endless runner across a campus — jump, slide, grab coins and power-ups. The runner wears
+        <b>my actual face</b>, cut out of a photo on my own laptop with two pretrained models (U²-Net and MediaPipe).</p>
+    </div>
+    <div class="face" role="img" aria-label="My face sprite as used in the game"></div>
+  </section>
+
+  <section class="choices" aria-label="Choose">
+    <a class="choice" href="play/">
+      <div class="big">▶ Play the game</div>
+      <p>Runs right in the browser, desktop or phone. Space / ↑ / tap to jump, ↓ to slide, P to pause.</p>
+    </a>
+    <a class="choice" href="docs/">
+      <div class="big">📖 Read the docs</div>
+      <p>What I built, what I tried that broke, the system design and architecture — explained simply.</p>
+    </a>
+  </section>
+</main>
+
+<footer><div class="wrap">Art: Kenney (CC0) · Face: my own photo, processed locally · Code: TypeScript + Phaser 3</div></footer>
+</body>
+</html>

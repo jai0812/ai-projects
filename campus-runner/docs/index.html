@@ -1,0 +1,388 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>How I built AI Campus Runner — docs</title>
+<meta name="description" content="What I built, what I tried, and the system design behind AI Campus Runner." />
+<link rel="stylesheet" href="../../assets/hub.css" />
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <a href="../">← AI Campus Runner</a>
+  <nav><a href="../play/">Play</a><a href="../../">All projects</a></nav>
+</div></header>
+
+<main class="wrap narrow doc">
+  <section class="hero">
+    <div class="eyebrow">Docs · Project 01</div>
+    <h1>How I built AI Campus Runner</h1>
+    <p class="lede">Hey! This is the honest write-up: what the assignment asked, what I built, the stuff I tried that
+      didn't work, and how the whole system fits together. I tried to keep it simple enough that you don't need to
+      know game dev to follow it.</p>
+  </section>
+
+  <nav class="toc" aria-label="Contents"><b>Contents</b>
+    <ol>
+      <li><a href="#goal">The goal</a></li>
+      <li><a href="#tldr">TL;DR — what I ended up with</a></li>
+      <li><a href="#big-picture">System design: the big picture</a></li>
+      <li><a href="#face">How my face gets into the game</a></li>
+      <li><a href="#game">How the game itself is built</a></li>
+      <li><a href="#journey">The journey: what I tried, what broke, what I did</a></li>
+      <li><a href="#testing">How I know it works (testing)</a></li>
+      <li><a href="#privacy">Privacy choices</a></li>
+      <li><a href="#limits">What's not great yet</a></li>
+      <li><a href="#stack">Tech stack &amp; credits</a></li>
+    </ol>
+  </nav>
+
+  <h2 id="goal">1. The goal</h2>
+  <p>The assignment (Task 2, 2D game option) was basically: <b>make a 2D game and put your own face on the
+    character</b>, using existing pretrained AI models — no training a model from scratch.</p>
+  <p>I picked an <b>endless runner</b> (think "jump over stuff, grab coins, it keeps getting faster"), because:</p>
+  <ul>
+    <li>it's simple to understand in 5 seconds, so anyone can play it;</li>
+    <li>it works in a browser on a laptop <i>and</i> a phone — no install;</li>
+    <li>the character is on screen the whole time, so the face is always visible.</li>
+  </ul>
+  <p>I also thought about a 3D campus you can walk around in. It sounded cool, but it's way more work (3D face
+    reconstruction, a 3D engine, way bigger downloads), so I parked it as a "maybe later" and did 2D first.</p>
+
+  <h2 id="tldr">2. TL;DR — what I ended up with</h2>
+  <ul>
+    <li>A playable runner made with <b>Phaser 3</b> + <b>TypeScript</b>: jump, double jump, slide, fast-fall, coins,
+      combos, three power-ups (double jump, magnet, shield), seven obstacle types, sound, pause, high score.</li>
+    <li>My <b>real face</b> on the runner. It's cut out of a photo by <b>U²-Net</b> (background removal) and
+      <b>MediaPipe Face Landmarker</b> (finds eyes and chin), both running <b>locally on my laptop's CPU</b>.</li>
+    <li>The face follows the body's animation: it bobs while running, tilts when sliding, squashes when landing.</li>
+    <li>Keyboard + touch controls; works on phones in landscape.</li>
+    <li>About <b>95 unit tests</b>, <b>10 browser tests</b> and <b>37 Python tests</b> (plus 3 that use the real
+      models).</li>
+    <li>No server, no database, no AI running while you play — it's just static files. The AI part happens
+      <i>once</i>, before the game is built.</li>
+  </ul>
+
+  <h2 id="big-picture">3. System design: the big picture</h2>
+  <p>The most important idea in the whole project: <b>there are two separate worlds</b>.</p>
+  <ol>
+    <li><b>Offline (on my laptop, once):</b> photo → AI models → a small <code>face.png</code> sprite.</li>
+    <li><b>Runtime (in your browser, every time you play):</b> a normal web game that just loads that PNG like any
+      other image.</li>
+  </ol>
+  <p>Why split it? Running AI in the browser would mean downloading ~180 MB of models for every player and making
+    the game slow. Running it on a server would cost money and mean uploading people's photos somewhere. Doing it
+    once, offline, keeps the game tiny, fast, free to host and private.</p>
+
+  <figure class="diagram">
+    <svg viewBox="0 0 860 380" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="d1t">
+      <title id="d1t">Big picture: offline face pipeline on the laptop, then build, then static hosting and the player's browser</title>
+      <defs>
+        <marker id="a1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#1f2a44"/></marker>
+      </defs>
+      <style>
+        .box{fill:#fffdf8;stroke:#1f2a44;stroke-width:1.5}
+        .ai{fill:#fdeeea;stroke:#b3402a;stroke-width:1.5}
+        .zone{fill:none;stroke:#b8ad99;stroke-dasharray:6 5;stroke-width:1.5}
+        .t{font:600 14px -apple-system,Segoe UI,sans-serif;fill:#1d1f24}
+        .s{font:12px -apple-system,Segoe UI,sans-serif;fill:#555}
+        .z{font:700 12px ui-monospace,Menlo,monospace;fill:#8a2f1e;letter-spacing:.08em}
+        .ln{stroke:#1f2a44;stroke-width:1.6;fill:none;marker-end:url(#a1)}
+      </style>
+      <rect class="zone" x="10" y="20" width="520" height="340" rx="14"/>
+      <text class="z" x="26" y="44">OFFLINE · MY LAPTOP · ONCE</text>
+      <rect class="zone" x="560" y="20" width="290" height="340" rx="14"/>
+      <text class="z" x="576" y="44">RUNTIME · YOUR BROWSER</text>
+
+      <rect class="box" x="30" y="70" width="140" height="60" rx="8"/>
+      <text class="t" x="100" y="96" text-anchor="middle">My photo</text>
+      <text class="s" x="100" y="114" text-anchor="middle">never uploaded</text>
+
+      <rect class="ai" x="210" y="62" width="150" height="76" rx="8"/>
+      <text class="t" x="285" y="88" text-anchor="middle">Avatar pipeline</text>
+      <text class="s" x="285" y="106" text-anchor="middle">Python · MediaPipe</text>
+      <text class="s" x="285" y="122" text-anchor="middle">+ U²-Net (CPU)</text>
+
+      <rect class="box" x="400" y="70" width="110" height="60" rx="8"/>
+      <text class="t" x="455" y="96" text-anchor="middle">face.png</text>
+      <text class="s" x="455" y="114" text-anchor="middle">256×256</text>
+
+      <rect class="box" x="30" y="200" width="140" height="60" rx="8"/>
+      <text class="t" x="100" y="226" text-anchor="middle">Game code</text>
+      <text class="s" x="100" y="244" text-anchor="middle">TypeScript + Phaser</text>
+
+      <rect class="box" x="30" y="282" width="140" height="56" rx="8"/>
+      <text class="t" x="100" y="306" text-anchor="middle">Kenney art</text>
+      <text class="s" x="100" y="324" text-anchor="middle">CC0 sprites + sounds</text>
+
+      <rect class="box" x="230" y="226" width="140" height="70" rx="8"/>
+      <text class="t" x="300" y="254" text-anchor="middle">Vite build</text>
+      <text class="s" x="300" y="272" text-anchor="middle">bundles everything</text>
+      <text class="s" x="300" y="288" text-anchor="middle">into static files</text>
+
+      <rect class="box" x="400" y="232" width="110" height="58" rx="8"/>
+      <text class="t" x="455" y="258" text-anchor="middle">dist/</text>
+      <text class="s" x="455" y="276" text-anchor="middle">HTML · JS · PNG</text>
+
+      <rect class="box" x="590" y="70" width="230" height="60" rx="8"/>
+      <text class="t" x="705" y="96" text-anchor="middle">GitHub Pages</text>
+      <text class="s" x="705" y="114" text-anchor="middle">ai.sharmajai.com (static hosting)</text>
+
+      <rect class="box" x="590" y="200" width="230" height="130" rx="8"/>
+      <text class="t" x="705" y="226" text-anchor="middle">The game running</text>
+      <text class="s" x="705" y="250" text-anchor="middle">Phaser draws 60 frames/second</text>
+      <text class="s" x="705" y="270" text-anchor="middle">keyboard / touch input</text>
+      <text class="s" x="705" y="290" text-anchor="middle">high score in localStorage</text>
+      <text class="s" x="705" y="310" text-anchor="middle">no AI, no server calls</text>
+
+      <path class="ln" d="M170,100 H206"/>
+      <path class="ln" d="M360,100 H396"/>
+      <path class="ln" d="M455,130 V200 H340 V222"/>
+      <path class="ln" d="M170,230 H226"/>
+      <path class="ln" d="M170,310 H200 V275 H226"/>
+      <path class="ln" d="M370,261 H396"/>
+      <path class="ln" d="M510,261 H545 V100 H586"/>
+      <path class="ln" d="M705,130 V196"/>
+    </svg>
+    <figcaption>Red box = where the AI models run. Everything on the right is just a normal static website.</figcaption>
+  </figure>
+
+  <h2 id="face">4. How my face gets into the game</h2>
+  <p>This is the "AI" part. Two pretrained models, each doing one job they're good at:</p>
+  <table>
+    <tr><th>Model</th><th>What it does here</th><th>Details</th></tr>
+    <tr><td><b>MediaPipe Face Landmarker</b> (Google)</td><td>Finds 478 points on the face. I only use a few: both eyes,
+      forehead, chin, face outline.</td><td>float16 v1 · 3.8 MB · mediapipe 1.3.0</td></tr>
+    <tr><td><b>U²-Net</b> (via <code>rembg</code>)</td><td>Decides which pixels are "person" vs "background" and gives
+      a soft mask.</td><td>u2net.onnx · 176 MB · rembg 2.0.89 · CPU</td></tr>
+  </table>
+  <p>Then a bunch of small, boring-but-important Python functions (Pillow + NumPy) turn that into a game-ready sprite:</p>
+
+  <figure class="diagram">
+    <svg viewBox="0 0 860 250" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="d2t">
+      <title id="d2t">Face pipeline: load, find landmarks, level eyes, crop head, U-squared-Net mask, cut below chin, clean edge, place on canvas</title>
+      <defs><marker id="a2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#1f2a44"/></marker></defs>
+      <style>
+        .b{fill:#fffdf8;stroke:#1f2a44;stroke-width:1.4}
+        .m{fill:#fdeeea;stroke:#b3402a;stroke-width:1.4}
+        .n{font:700 12px ui-monospace,Menlo,monospace;fill:#8a2f1e}
+        .t{font:600 13px -apple-system,Segoe UI,sans-serif;fill:#1d1f24}
+        .s{font:11.5px -apple-system,Segoe UI,sans-serif;fill:#555}
+        .l{stroke:#1f2a44;stroke-width:1.5;fill:none;marker-end:url(#a2)}
+      </style>
+      <g>
+        <rect class="b" x="10" y="20" width="190" height="80" rx="8"/><text class="n" x="22" y="40">1</text>
+        <text class="t" x="105" y="58" text-anchor="middle">Load photo</text><text class="s" x="105" y="78" text-anchor="middle">check size, fix EXIF rotation</text>
+        <rect class="m" x="225" y="20" width="190" height="80" rx="8"/><text class="n" x="237" y="40">2</text>
+        <text class="t" x="320" y="58" text-anchor="middle">MediaPipe landmarks</text><text class="s" x="320" y="78" text-anchor="middle">eyes, forehead, chin</text>
+        <rect class="b" x="440" y="20" width="190" height="80" rx="8"/><text class="n" x="452" y="40">3</text>
+        <text class="t" x="535" y="58" text-anchor="middle">Level the eyes</text><text class="s" x="535" y="78" text-anchor="middle">rotate so the head is straight</text>
+        <rect class="b" x="655" y="20" width="190" height="80" rx="8"/><text class="n" x="667" y="40">4</text>
+        <text class="t" x="750" y="58" text-anchor="middle">Crop the head</text><text class="s" x="750" y="78" text-anchor="middle">with room for hair</text>
+
+        <rect class="m" x="655" y="150" width="190" height="80" rx="8"/><text class="n" x="667" y="170">5</text>
+        <text class="t" x="750" y="188" text-anchor="middle">U²-Net mask</text><text class="s" x="750" y="208" text-anchor="middle">person vs background</text>
+        <rect class="b" x="440" y="150" width="190" height="80" rx="8"/><text class="n" x="452" y="170">6</text>
+        <text class="t" x="535" y="188" text-anchor="middle">Cut below the chin</text><text class="s" x="535" y="208" text-anchor="middle">soft fade, no neck/shoulders</text>
+        <rect class="b" x="225" y="150" width="190" height="80" rx="8"/><text class="n" x="237" y="170">7</text>
+        <text class="t" x="320" y="188" text-anchor="middle">Clean the edge</text><text class="s" x="320" y="208" text-anchor="middle">keep biggest blob, soften</text>
+        <rect class="b" x="10" y="150" width="190" height="80" rx="8"/><text class="n" x="22" y="170">8</text>
+        <text class="t" x="105" y="188" text-anchor="middle">Standard layout</text><text class="s" x="105" y="208" text-anchor="middle">chin at 94%, face = ½ height</text>
+      </g>
+      <path class="l" d="M200,60 H221"/><path class="l" d="M415,60 H436"/><path class="l" d="M630,60 H651"/>
+      <path class="l" d="M750,100 V146"/><path class="l" d="M655,190 H634"/><path class="l" d="M440,190 H419"/><path class="l" d="M225,190 H204"/>
+    </svg>
+    <figcaption>Red = pretrained model, white = my own code. If no face is found, steps 2–4 are skipped and U²-Net cuts out the whole photo.</figcaption>
+  </figure>
+
+  <h3>Why "chin at 94%" matters</h3>
+  <p>Every face sprite comes out with the <b>chin in the same spot</b> and the <b>face the same size</b>. That's the
+    trick that makes it fit the body. On the game side, I erased the head from each body pose (idle, 3 run frames,
+    jump, fall, slide, hurt) and wrote down where the neck is and how tilted it is. The game then just says "put the
+    chin here, rotate this much" every frame. Both sides read the same table, generated by one Python script, so they
+    can't drift apart.</p>
+
+  <h3>Two ways to run it</h3>
+  <ul>
+    <li><b>Local web tool</b> — a tiny Python server at <code>127.0.0.1:8765</code>: pick a photo, drag sliders
+      (size, rotate, chin cut, left/right), see a live preview, click <b>Approve</b>. Only the approved face is saved.</li>
+    <li><b>Command line</b>, for reproducibility:</li>
+  </ul>
+  <pre><code>.venv/bin/python -m scripts.avatar.prepare_avatar --input photo.png --output avatar/approved/face.png</code></pre>
+  <p>For my real photo: face found, tilt corrected by 7.6°, U²-Net took about 1 second on CPU.</p>
+
+  <h2 id="game">5. How the game itself is built</h2>
+  <p>I split the code into small pieces that each have one job. The big rule: <b>game rules are pure functions</b>
+    (no graphics, no Phaser), so I can test them super fast without opening a browser.</p>
+
+  <figure class="diagram">
+    <svg viewBox="0 0 860 400" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="d3t">
+      <title id="d3t">Game architecture: scenes use entities and systems; systems are pure logic; UI and input are separate</title>
+      <style>
+        .layer{fill:#f3ecdf;stroke:#d8cdb8}
+        .b{fill:#fffdf8;stroke:#1f2a44;stroke-width:1.3}
+        .p{fill:#e9f2e6;stroke:#3f7a3a;stroke-width:1.3}
+        .h{font:700 12px ui-monospace,Menlo,monospace;fill:#8a2f1e;letter-spacing:.06em}
+        .t{font:600 13px -apple-system,Segoe UI,sans-serif;fill:#1d1f24}
+        .s{font:11px -apple-system,Segoe UI,sans-serif;fill:#555}
+      </style>
+      <rect class="layer" x="10" y="10" width="840" height="80" rx="10"/>
+      <text class="h" x="24" y="30">SCENES — screens of the game (Phaser)</text>
+      <rect class="b" x="24" y="40" width="190" height="40" rx="6"/><text class="t" x="119" y="65" text-anchor="middle">Boot · loads assets + face</text>
+      <rect class="b" x="228" y="40" width="190" height="40" rx="6"/><text class="t" x="323" y="65" text-anchor="middle">Menu · start screen</text>
+      <rect class="b" x="432" y="40" width="190" height="40" rx="6"/><text class="t" x="527" y="65" text-anchor="middle">Game · the actual run</text>
+      <rect class="b" x="636" y="40" width="200" height="40" rx="6"/><text class="t" x="736" y="65" text-anchor="middle">Game Over · score, retry</text>
+
+      <rect class="layer" x="10" y="104" width="410" height="130" rx="10"/>
+      <text class="h" x="24" y="124">ENTITIES — things you see</text>
+      <rect class="b" x="24" y="134" width="185" height="88" rx="6"/><text class="t" x="116" y="156" text-anchor="middle">Player</text>
+      <text class="s" x="116" y="176" text-anchor="middle">invisible hitbox (physics)</text><text class="s" x="116" y="192" text-anchor="middle">+ body sprite + face on top</text><text class="s" x="116" y="208" text-anchor="middle">jump · slide · fast-fall</text>
+      <rect class="b" x="222" y="134" width="185" height="88" rx="6"/><text class="t" x="314" y="156" text-anchor="middle">Obstacles &amp; pickups</text>
+      <text class="s" x="314" y="176" text-anchor="middle">blocks, spikes, bees, snails…</text><text class="s" x="314" y="192" text-anchor="middle">coins, power-ups</text><text class="s" x="314" y="208" text-anchor="middle">recycled, not re-created</text>
+
+      <rect class="layer" x="440" y="104" width="410" height="130" rx="10"/>
+      <text class="h" x="454" y="124">LOOK &amp; FEEL</text>
+      <rect class="b" x="454" y="134" width="120" height="88" rx="6"/><text class="t" x="514" y="164" text-anchor="middle">Effects</text><text class="s" x="514" y="184" text-anchor="middle">dust, sparkles,</text><text class="s" x="514" y="200" text-anchor="middle">screen shake</text>
+      <rect class="b" x="584" y="134" width="120" height="88" rx="6"/><text class="t" x="644" y="164" text-anchor="middle">Sfx</text><text class="s" x="644" y="184" text-anchor="middle">sounds + mute</text><text class="s" x="644" y="200" text-anchor="middle">(remembered)</text>
+      <rect class="b" x="714" y="134" width="122" height="88" rx="6"/><text class="t" x="775" y="164" text-anchor="middle">UI / controls</text><text class="s" x="775" y="184" text-anchor="middle">HTML buttons,</text><text class="s" x="775" y="200" text-anchor="middle">keys, touch</text>
+
+      <rect class="layer" x="10" y="248" width="840" height="140" rx="10"/>
+      <text class="h" x="24" y="268">SYSTEMS — pure game rules (plain TypeScript, unit-tested, no graphics)</text>
+      <rect class="p" x="24" y="280" width="152" height="96" rx="6"/><text class="t" x="100" y="304" text-anchor="middle">Spawner</text><text class="s" x="100" y="324" text-anchor="middle">what comes next</text><text class="s" x="100" y="340" text-anchor="middle">and how far away,</text><text class="s" x="100" y="356" text-anchor="middle">always jumpable</text>
+      <rect class="p" x="188" y="280" width="152" height="96" rx="6"/><text class="t" x="264" y="304" text-anchor="middle">Difficulty</text><text class="s" x="264" y="324" text-anchor="middle">speed goes up</text><text class="s" x="264" y="340" text-anchor="middle">over time, up</text><text class="s" x="264" y="356" text-anchor="middle">to a cap</text>
+      <rect class="p" x="352" y="280" width="152" height="96" rx="6"/><text class="t" x="428" y="304" text-anchor="middle">Score + Combo</text><text class="s" x="428" y="324" text-anchor="middle">distance + coins,</text><text class="s" x="428" y="340" text-anchor="middle">×2 … ×4 for coins</text><text class="s" x="428" y="356" text-anchor="middle">in quick succession</text>
+      <rect class="p" x="516" y="280" width="152" height="96" rx="6"/><text class="t" x="592" y="304" text-anchor="middle">Power-ups</text><text class="s" x="592" y="324" text-anchor="middle">double jump, magnet,</text><text class="s" x="592" y="340" text-anchor="middle">shield; decides</text><text class="s" x="592" y="356" text-anchor="middle">crash vs absorbed</text>
+      <rect class="p" x="680" y="280" width="156" height="96" rx="6"/><text class="t" x="758" y="304" text-anchor="middle">Storage + RNG</text><text class="s" x="758" y="324" text-anchor="middle">safe high score,</text><text class="s" x="758" y="340" text-anchor="middle">seeded randomness</text><text class="s" x="758" y="356" text-anchor="middle">for repeatable tests</text>
+    </svg>
+    <figcaption>Green = pure logic. The Game scene asks the systems "what should happen?" and then the entities make it visible.</figcaption>
+  </figure>
+
+  <h3>One frame of the game, in plain words</h3>
+  <ol>
+    <li>Read input (key / tap). Jump, slide or fast-fall.</li>
+    <li>Difficulty says how fast the world moves now; everything scrolls left by <code>speed × time</code> (one clock for movement, spawning and score).</li>
+    <li>If there's room, the Spawner plans the next obstacle and how far away it is — the minimum gap is
+      <code>speed × (jump air time + 0.25 s reaction)</code>, so it's never impossible.</li>
+    <li>Phaser's Arcade Physics checks overlaps (it only <i>detects</i> hits; it doesn't move the world): coin → score + combo; power-up → turn it on; obstacle → crash
+      (unless shield).</li>
+    <li>The face is moved to the chin of the current body frame, with that frame's tilt.</li>
+  </ol>
+
+  <h3>A few design decisions I'm happy with</h3>
+  <ul>
+    <li><b>Hitbox separate from the picture.</b> The player is an invisible rectangle for physics, and the body + face
+      are just drawn on top. So a big face can't make you crash into things unfairly.</li>
+    <li><b>A bot plays the game in the tests.</b> A simple "bot" runs through thousands of generated obstacle layouts,
+      at start speed and max speed, and checks it can always survive. That's how I proved the spacing is fair.</li>
+    <li><b>HTML buttons for touch</b> (Slide, Pause, Sound) instead of drawing them inside the game canvas — they're
+      accessible, bigger to tap, and easy to test.</li>
+    <li><b>Same code for any website folder.</b> Asset paths use Vite's base path, so the game works at
+      <code>/campus-runner/play/</code> here without code changes.</li>
+  </ul>
+
+  <h2 id="journey">6. The journey: what I tried, what broke, what I did</h2>
+  <p>I built it in small milestones and kept a decision log (24 decisions) and a development log the whole way.
+    Here's the story, including the dumb mistakes.</p>
+
+  <h3>M0 — set up the project</h3>
+  <p>Vite + TypeScript + Phaser 3, Vitest for unit tests, Playwright for browser tests. I matched Node to what was
+    installed on my machine instead of fighting versions.</p>
+
+  <h3>M1 — first playable version (with boxes)</h3>
+  <p>Colored rectangles for everything: jump, gravity, obstacles, coins, score, game over, high score. Ugly, but
+    playable. Getting the rules right before the art was the point.</p>
+  <div class="oops"><b>Tried:</b> letting the physics engine move obstacles (give them a velocity) vs. moving them
+    myself each frame. <b>Went with</b> moving them myself by <code>speed × time</code>: physics has its own clock, and
+    I wanted ONE clock for movement, spawning and score so the gaps are exact and pause is easy. Only the player uses
+    real physics (gravity + jump).</div>
+
+  <h3>M2 — pause, touch controls, phones</h3>
+  <div class="oops"><b>Broke:</b> on some setups Phaser delivered one key press twice, so jump fired double.
+    <b>Fixed</b> by de-duplicating input in one place. <b>Also broke:</b> browser tests were flaky. I measured
+    the frame rate and found parallel headless games starving each other (~13 fps). <b>Fixed</b> by running one test at
+    a time in full headless Chromium (steady 60 fps) — 30 out of 30 repeated runs passed.</div>
+
+  <h3>U1 — make it look and feel like a game</h3>
+  <p>Swapped the boxes for <b>Kenney</b> art (free CC0 sprites), added animations, slide, 7 obstacle types that unlock
+    over time, power-ups, combos, particles, sound with a mute button.</p>
+  <div class="oops"><b>Tried:</b> downloading the art packs with a script → the site blocked it (403). <b>Did:</b>
+    downloaded them by hand and the script just copied what it needed and logged each file's license in a manifest.</div>
+  <div class="oops"><b>Broke:</b> the Sound button always showed "on". Turns out Phaser can't tell you if it's muted
+    until the browser unlocks audio (after your first click). <b>Fixed</b> by keeping my own <code>muted</code> flag.</div>
+  <div class="oops"><b>Broke:</b> on mobile, tapping Slide in mid-air didn't count. <b>Fixed:</b> a slide pressed in
+    the air is queued and starts when you land.</div>
+
+  <h3>M3 — the face (the main event)</h3>
+  <p>I set up an isolated Python 3.12 environment, downloaded the two models, and <b>checked their checksums</b> against
+    the official ones so I know exactly which model files I used.</p>
+  <div class="oops"><b>Tried:</b> Gradio or Flask for the local face tool. <b>Did:</b> Python's built-in web server
+    instead — fewer dependencies, and I could lock it down to my own machine only (it even rejects requests that
+    pretend to be from somewhere else).</div>
+  <div class="oops"><b>Broke:</b> MediaPipe on a cartoon test face measured 15.7° of tilt when the real tilt was 10°.
+    It's trained on real faces, so cartoons confuse it. <b>Did:</b> added a manual rotate slider as a backup. On my
+    real photo it worked fine.</div>
+  <div class="oops"><b>Broke:</b> after erasing Kenney's head from the body sprites, little hair tips were left
+    floating. <b>Fixed:</b> bigger erase area + automatically removing tiny leftover specks.</div>
+  <div class="oops"><b>Broke:</b> my <code>.gitignore</code> rule <code>avatar/</code> also hid my code folder
+    <code>scripts/avatar/</code>. Oops. <b>Fixed:</b> <code>/avatar/</code> (root only).</div>
+  <div class="oops"><b>Broke:</b> a browser test started failing because loading the face made the game boot a bit
+    later, and the test pressed Space too early. <b>Fixed:</b> the test now waits for the menu.</div>
+  <p>The photo I used was already a cut-out (plain background, black &amp; white), which made U²-Net's job easy. It
+    still went through the full pipeline: find the face, level it (7.6°), crop, mask, cut the neck, fit to the
+    standard layout.</p>
+
+  <h3>Deploy</h3>
+  <p>Built the game with the face switched on (it's off by default — see privacy) for the
+    <code>/campus-runner/play/</code> folder and put it on this site with GitHub Pages.</p>
+
+  <h2 id="testing">7. How I know it works (testing)</h2>
+  <table>
+    <tr><th>Kind</th><th>Tool</th><th>What it checks</th><th>Count</th></tr>
+    <tr><td>Unit</td><td>Vitest</td><td>score, combos, power-ups, difficulty, spawn fairness (bot), face placement, storage</td><td>95</td></tr>
+    <tr><td>Browser</td><td>Playwright</td><td>start → play → game over → retry, high score survives reload, touch controls on a phone-size screen, pause, sound, game with and without a face</td><td>10</td></tr>
+    <tr><td>Python</td><td>pytest</td><td>image maths, pipeline with fake models, CLI, local server security (loopback only, 403 for foreign hosts)</td><td>37</td></tr>
+    <tr><td>Python + real models</td><td>pytest -m models</td><td>real U²-Net and MediaPipe on a synthetic drawing</td><td>3</td></tr>
+  </table>
+  <p>All the tests use <b>synthetic</b> (drawn) faces, never my real photo. I also checked the normal build contains
+    <b>zero</b> face files.</p>
+
+  <h2 id="privacy">8. Privacy choices</h2>
+  <ul>
+    <li>The photo is processed <b>only on my laptop</b>; it's never sent to an AI service.</li>
+    <li>The raw photo and the approved face are in a git-ignored folder — not in the source repo.</li>
+    <li>The face is only bundled into the game when I build with <code>VITE_INCLUDE_FACE=1</code>. A normal build
+      uses the default Kenney head. I turned it on for this site on purpose.</li>
+    <li>The game sends nothing anywhere — the high score lives in your browser's localStorage.</li>
+  </ul>
+
+  <h2 id="limits">9. What's not great yet</h2>
+  <ul>
+    <li><b>Scenery is not AI-generated.</b> The plan had an optional step to make campus backgrounds with Stable
+      Diffusion XL. I didn't get to it, so the backgrounds are Kenney art. The "AI" in this project is the face
+      pipeline.</li>
+    <li>Obstacles are platformer creatures (bees, snails), not campus things like bikes or backpacks.</li>
+    <li>The JavaScript bundle is ~1.2 MB (330 KB zipped) — mostly Phaser itself.</li>
+    <li>Sound uses Ogg files, which some older Safari versions may not play.</li>
+    <li>Ideas for later: AI scenery, a webcam mode where you control the runner with your head, a 3D campus mode.</li>
+  </ul>
+
+  <h2 id="stack">10. Tech stack &amp; credits</h2>
+  <table>
+    <tr><th>Part</th><th>What</th></tr>
+    <tr><td>Game</td><td>Phaser 3.90 (Arcade Physics), TypeScript 5.9, Vite 8</td></tr>
+    <tr><td>Tests</td><td>Vitest, Playwright, pytest</td></tr>
+    <tr><td>Face pipeline</td><td>Python 3.12, rembg 2.0.89 (U²-Net), MediaPipe 1.3.0 Face Landmarker, Pillow, NumPy</td></tr>
+    <tr><td>Art &amp; sound</td><td>Kenney.nl asset packs — CC0 (public domain)</td></tr>
+    <tr><td>Hosting</td><td>GitHub Pages, custom domain ai.sharmajai.com</td></tr>
+    <tr><td>AI coding help</td><td>I built this with Claude Code as a coding assistant; every step, error and fix is
+      in my development log, and I reviewed and approved each milestone.</td></tr>
+  </table>
+  <p>Models: U²-Net by Qin et al. (2020), "U²-Net: Going Deeper with Nested U-Structure for Salient Object
+    Detection". MediaPipe Face Landmarker by Google.</p>
+
+  <p style="margin:48px 0"><a class="btn primary" href="../play/">▶ Now go play it</a></p>
+</main>
+
+<footer><div class="wrap">AI Campus Runner · Project 01 · <a href="../../">all projects</a></div></footer>
+</body>
+</html>

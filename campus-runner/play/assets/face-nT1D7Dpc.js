@@ -1,0 +1,1 @@
+var e=`/campus-runner/play/assets/face-BXSilnzq.png`;export{e as default};
